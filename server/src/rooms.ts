@@ -25,6 +25,8 @@ export interface Room {
   game: Game | null;
   creatorIp: string;
   gameEndedAt: number | null;
+  lastProgressAt: number;
+  lastProgressSeq: number;
   createdAt: number;
   updatedAt: number;
   phaseTimer: ReturnType<typeof setTimeout> | null;
@@ -36,8 +38,9 @@ export interface Room {
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
 export const MAX_ROOMS = 50;
-export const LOBBY_TTL_MS = 10 * 60 * 1000;
-export const GAME_OVER_TTL_MS = 10 * 60 * 1000;
+export const LOBBY_TTL_MS = 5 * 60 * 1000;
+export const GAME_OVER_TTL_MS = 5 * 60 * 1000;
+export const GAME_STALL_TTL_MS = 10 * 60 * 1000;
 const CODE_LENGTH = 6;
 
 export class RoomStore {
@@ -65,6 +68,8 @@ export class RoomStore {
       game: null,
       creatorIp,
       gameEndedAt: null,
+      lastProgressAt: now,
+      lastProgressSeq: 0,
       createdAt: now,
       updatedAt: now,
       phaseTimer: null,
@@ -192,7 +197,12 @@ export class RoomStore {
         continue;
       }
       const connected = room.players.some((player) => player.connected);
-      if (room.players.length === 0 || (!connected && now - room.updatedAt > 2 * 60 * 60 * 1000)) {
+      if (room.players.length === 0) {
+        this.deleteRoom(room);
+        removed.push(room);
+        continue;
+      }
+      if (room.game && !connected && now - room.lastProgressAt >= GAME_STALL_TTL_MS) {
         this.deleteRoom(room);
         removed.push(room);
       }

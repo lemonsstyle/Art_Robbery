@@ -71,7 +71,11 @@ function clientIp(request: IncomingMessage): string {
   const remote = normalizeIp(request.socket.remoteAddress);
   const forwarded = request.headers["x-forwarded-for"];
   const first = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-  const candidate = typeof first === "string" ? first.split(",")[0]?.trim() : "";
+  const parts =
+    typeof first === "string"
+      ? first.split(",").map((part) => part.trim()).filter(Boolean)
+      : [];
+  const candidate = parts[parts.length - 1] ?? "";
   if (candidate && (remote === "127.0.0.1" || remote === "::1" || process.env.TRUST_PROXY === "1")) {
     return normalizeIp(candidate);
   }
@@ -96,10 +100,10 @@ export function startServer(
     for (const room of store.sweep()) {
       const notice =
         room.gameEndedAt != null
-          ? "牌局结束超过 10 分钟无操作，房间已关闭"
+          ? "牌局结束超过 5 分钟无操作，房间已关闭"
           : room.game == null
-            ? "房间超过 10 分钟未开始，已关闭"
-            : null;
+            ? "房间超过 5 分钟未开始，已关闭"
+            : "牌局 10 分钟没有进展，房间已关闭";
       for (const player of room.players) {
         lastChatAt.delete(player.id);
         const socket = player.socket;
@@ -122,6 +126,10 @@ export function startServer(
 
   const settle = (room: Room): void => {
     const game = room.game;
+    if (game && game.seq !== room.lastProgressSeq) {
+      room.lastProgressSeq = game.seq;
+      room.lastProgressAt = Date.now();
+    }
     if (game?.phase === "RAID_END" && game.phaseEndsAt == null) {
       game.phaseEndsAt = Date.now() + 2800;
     }
@@ -146,6 +154,8 @@ export function startServer(
         try {
           current.startNextRaid();
           current.phaseEndsAt = null;
+          room.lastProgressSeq = current.seq;
+          room.lastProgressAt = Date.now();
         } catch {
           return;
         }
@@ -396,6 +406,8 @@ export function startServer(
             room.players = room.players.filter((player) => player.connected).slice(0, MAX_PLAYERS);
             room.game = new Game(room.code, seats, { hostId: room.hostId });
             room.gameEndedAt = null;
+            room.lastProgressSeq = 0;
+            room.lastProgressAt = Date.now();
             settle(room);
             return;
           }
@@ -443,6 +455,8 @@ export function startServer(
             const seats = store.seatsFor(room);
             room.game = new Game(room.code, seats, { hostId: room.hostId });
             room.gameEndedAt = null;
+            room.lastProgressSeq = 0;
+            room.lastProgressAt = Date.now();
             settle(room);
             return;
           }
@@ -624,9 +638,9 @@ export function startServer(
   server.listen(port, host, () => {
     const address = server.address();
     const actualPort = typeof address === "object" && address ? address.port : port;
-    const lan = lanAddress();
-    console.log(`神偷大盗服务已启动: http://${lan}:${actualPort}`);
-    console.log(`WebSocket: ws://${lan}:${actualPort}/ws`);
+    const displayHost = host === "0.0.0.0" || host === "::" ? lanAddress() : host;
+    console.log(`神偷大盗服务已启动: http://${displayHost}:${actualPort}`);
+    console.log(`WebSocket: ws://${displayHost}:${actualPort}/ws`);
   });
 
   return {

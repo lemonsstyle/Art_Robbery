@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   GAME_OVER_TTL_MS,
+  GAME_STALL_TTL_MS,
   LOBBY_TTL_MS,
   MAX_ROOMS,
   RoomStore
@@ -72,7 +73,7 @@ describe("RoomStore", () => {
     expect(() => store.create("P5", "203.0.113.2")).not.toThrow();
   });
 
-  it("sweeps lobby rooms that have not started within ten minutes", () => {
+  it("sweeps lobby rooms that have not started within five minutes", () => {
     const store = new RoomStore();
     const { room } = store.create("P1");
     const removed = store.sweep(room.updatedAt + LOBBY_TTL_MS);
@@ -91,7 +92,36 @@ describe("RoomStore", () => {
     expect(store.rooms.has(room.code)).toBe(true);
   });
 
-  it("sweeps finished rooms after ten minutes without activity", () => {
+  it("keeps a disconnected game while auto-play is still making progress", () => {
+    const store = new RoomStore();
+    const { room } = store.create("P1");
+    store.join(room.code, "P2");
+    const seats = store.seatsFor(room);
+    room.game = new Game(room.code, seats, { hostId: room.hostId });
+    room.players.forEach((player) => {
+      player.connected = false;
+    });
+    room.lastProgressAt = Date.now();
+    const removed = store.sweep(Date.now() + GAME_STALL_TTL_MS - 1);
+    expect(removed).toHaveLength(0);
+    expect(store.rooms.has(room.code)).toBe(true);
+  });
+
+  it("sweeps a disconnected game after ten minutes without progress", () => {
+    const store = new RoomStore();
+    const { room } = store.create("P1");
+    store.join(room.code, "P2");
+    const seats = store.seatsFor(room);
+    room.game = new Game(room.code, seats, { hostId: room.hostId });
+    room.players.forEach((player) => {
+      player.connected = false;
+    });
+    room.lastProgressAt = Date.now() - GAME_STALL_TTL_MS;
+    const removed = store.sweep(Date.now());
+    expect(removed.map((item) => item.code)).toContain(room.code);
+  });
+
+  it("sweeps finished rooms after five minutes without activity", () => {
     const store = new RoomStore();
     const { room } = store.create("P1");
     store.join(room.code, "P2");

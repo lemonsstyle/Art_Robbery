@@ -119,29 +119,45 @@ npm run dev
 
 ```bash
 npm run build
-PORT=8787 npm start
+PORT=8788 HOST=127.0.0.1 npm start
 ```
 
-服务端会同时托管 `client/dist` 和 WebSocket，生产环境只需要暴露一个端口：
+生产环境用 Nginx 反代：Nginx 监听公网 `8787`，Node 只监听 `127.0.0.1:8788`。朋友的访问地址仍然是 `http://<服务器IP>:8787`，不需要任何客户端配置。
 
 - 页面: `http://<服务器IP>:8787`
-- 健康检查: `http://<服务器IP>:8787/health`
+- 健康检查（仅本机）: `http://127.0.0.1:8787/health`
 - 邀请链接: `http://<服务器IP>:8787/?room=房间码`
 
 房间码为 6 位字母。公开部署时的默认上限：
 
 - 全服最多 50 个房间；同一 IP 最多创建 3 个房间。
-- 未开始的房间 10 分钟无加入/重连活动会自动关闭；牌局结束 10 分钟无操作也会关闭。
+- 未开始的房间 5 分钟无加入/重连活动会自动关闭；牌局结束 5 分钟无操作也会关闭。
+- 所有玩家都掉线时，只有牌局连续 10 分钟没有任何进展（包括托管自动出牌、进入下一轮等状态变化）才会清理；只要托管还在推进，房间就保留。
 - 最多 500 个 WebSocket 连接，同一 IP 最多 10 个。
 - 每个连接消息频率约 8 条/秒，允许 40 条突发；超限直接断开。
 - 服务端每 30 秒发一次 WebSocket ping；未进入房间的连接空闲 5 分钟会被关闭。
 - 同一 IP 连续 10 次加入失败后，会被限速 60 秒。
 
-如果前面加了 Nginx/Caddy，需要透传 `X-Forwarded-For`，按 IP 的限制才能识别真实来源；同机反代会自动信任来自 127.0.0.1 的转发头，跨机反代需设置 `TRUST_PROXY=1`。
+如果前面加了 Nginx/Caddy，需要把 `X-Forwarded-For` 设置为真实客户端地址（`deploy/nginx-art-robbery.conf` 里用的是 `$remote_addr`，会覆盖客户端伪造的值），按 IP 的限制才能识别真实来源；同机反代会自动信任来自 127.0.0.1 的转发头，跨机反代需设置 `TRUST_PROXY=1`。
 
 这些数值集中在 `server/src/limits.ts` 和 `server/src/rooms.ts` 顶部的常量里，按机器配置调整即可。
 
-当前机器上的 80 端口已被另一个项目占用，所以本项目使用 **8787**。
+Nginx 只监听 8787，不占用 80/443；本机 Node 只绑定 127.0.0.1:8788。首次部署或修改 Nginx 配置：
+
+```bash
+sudo apt-get install -y nginx
+sudo cp deploy/art-robbery.service /etc/systemd/system/art-robbery.service
+sudo cp deploy/nginx-art-robbery.conf /etc/nginx/sites-available/art-robbery
+sudo ln -sf /etc/nginx/sites-available/art-robbery /etc/nginx/sites-enabled/art-robbery
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo systemctl daemon-reload
+sudo systemctl restart art-robbery
+sudo nginx -t
+sudo systemctl restart nginx
+curl -s http://127.0.0.1:8787/health
+```
+
+本机开发时 Nginx 会占用 8787；跑 `npm run dev` 前先 `sudo systemctl stop nginx`，或给 dev 服务器换端口并设置 `VITE_WS_URL`。
 
 日常更新代码后的固定流程：
 
@@ -167,6 +183,8 @@ journalctl -u art-robbery -f
 ```
 
 unit 里的 Node 路径是当前 nvm 版本（`v22.23.2`）；升级 Node 后需要同步修改 `ExecStart`。
+
+Nginx 配置在 `deploy/nginx-art-robbery.conf`。修改后先 `sudo nginx -t`，通过再 `sudo systemctl reload nginx`。当前配置还限制了 `/ws` 握手频率（5 次/秒、突发 10 次），并只允许 `127.0.0.1`/`::1` 访问 `/health`；外部监控需要把监控 IP 加进 `allow` 列表。
 
 房间和对局保存在内存里，**服务重启会清空所有房间**。如需长期保留，可以后续把房间快照落到 SQLite/Redis。
 

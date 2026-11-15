@@ -8,8 +8,8 @@ User=ubuntu
 Group=ubuntu
 WorkingDirectory=/home/ubuntu/steal
 Environment=NODE_ENV=production
-Environment=HOST=0.0.0.0
-Environment=PORT=8787
+Environment=HOST=127.0.0.1
+Environment=PORT=8788
 ExecStart=/home/ubuntu/.nvm/versions/node/v22.23.2/bin/node /home/ubuntu/steal/server/dist/index.js
 Restart=always
 RestartSec=3

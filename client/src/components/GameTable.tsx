@@ -579,7 +579,6 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                       <LootTile key={tile.id} tile={tile} size="sm" />
                     ))
                   )}
-                  <VaultStacks tiles={myAllLoot.filter((tile) => tile.secured)} />
                 </div>
 
                 <div
@@ -614,6 +613,7 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                   ))}
                 </div>
               </div>
+              <VaultStacks tiles={myAllLoot.filter((tile) => tile.secured)} />
             </div>
 
             {bubbles[myId]?.text && (

@@ -2854,10 +2854,10 @@ button:disabled {
   opacity: 0.75;
 }
 
-.player-console .seat__vault {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
+.player-console > .seat__vault {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
 }
 
 /* Action layer */
@@ -4629,11 +4629,11 @@ button:disabled {
     --tile: 40px;
   }
 
-  .player-console .seat__vault {
+  .player-console > .seat__vault {
     flex: 0 0 auto;
-    margin: 0;
-    padding: 0;
-    border: 0;
+    margin-top: 4px;
+    padding-top: 5px;
+    border-top: 1px dashed var(--line);
     justify-content: flex-start;
   }
 
@@ -5436,14 +5436,6 @@ button:disabled {
   --tile: 52px;
 }
 
-.player-console__loot .seat__vault {
-  flex-basis: 100%;
-  justify-content: flex-start;
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px dashed var(--line);
-}
-
 .player-console__body .hand {
   flex: 1 1 auto;
   min-width: 0;
@@ -5493,15 +5485,6 @@ button:disabled {
 
   .player-console__loot .tile--sm {
     --tile: 40px;
-  }
-
-  .player-console__loot .seat__vault {
-    flex-basis: auto;
-    flex-wrap: wrap;
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-    gap: 3px;
   }
 
   .player-console__body .hand {

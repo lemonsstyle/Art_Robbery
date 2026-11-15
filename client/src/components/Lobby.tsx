@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MAX_PLAYERS, type GameView } from "@steal/shared";
 import { CheckIcon, CopyIcon, LeaveIcon, LinkIcon, RulesIcon } from "./Icons";
 import { copyText } from "../lib/clipboard";
+import { sound } from "../lib/sound";
 
 interface LobbyProps {
   view: GameView;
@@ -36,6 +37,7 @@ export function Lobby({ view, myId, onStart, onLeave, onRules }: LobbyProps) {
       return;
     }
     const message = kind === "link" ? "邀请链接已复制" : "房间码已复制";
+    sound.play("copy");
     setCopied(kind);
     setCopyHint(message);
     setManualText(null);

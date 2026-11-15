@@ -57,6 +57,8 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
   const lastSoundSeqRef = useRef(0);
   const lastTurnRef = useRef<string | null>(null);
   const bubbleTimers = useRef(new Map<string, number>());
+  const lastTickSecondRef = useRef<number | null>(null);
+  const wasConnectedRef = useRef(connected);
 
   const myPlayer = view.players.find((player) => player.id === myId);
   const opponents = view.players.filter((player) => player.id !== myId);
@@ -84,10 +86,28 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
   }, [dealing]);
 
   useEffect(() => {
+    if (connected && !wasConnectedRef.current) sound.play("reconnect");
+    wasConnectedRef.current = connected;
+  }, [connected]);
+
+  useEffect(() => {
     if (!pending || pending.kind !== "dog") return;
     const timer = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(timer);
   }, [pending]);
+
+  useEffect(() => {
+    const deadline = pending && "deadline" in pending ? pending.deadline : undefined;
+    if (!pending || pending.actorId !== myId || !deadline) {
+      lastTickSecondRef.current = null;
+      return;
+    }
+    const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
+    if (seconds > 0 && seconds <= 5 && lastTickSecondRef.current !== seconds) {
+      lastTickSecondRef.current = seconds;
+      sound.play("tick");
+    }
+  }, [pending, now, myId]);
 
   useEffect(() => {
     if (view.seq < lastSeqRef.current) {
@@ -117,26 +137,43 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
     lastSoundSeqRef.current = view.seq;
 
     const events = view.events;
+    const gameStart = events.find((event) => event.type === "gameStart");
     const play = events.find((event) => event.type === "play");
     const take = events.find((event) => event.type === "take");
-    const dog = events.find((event) => event.type === "dogTaken" || event.type === "dogGiven");
+    const dogTaken = events.find((event) => event.type === "dogTaken");
+    const dogGiven = events.find((event) => event.type === "dogGiven");
     const bossLost = events.find((event) => event.type === "bossLost");
     const raidStart = events.find((event) => event.type === "raidStart");
     const raidEnd = events.find((event) => event.type === "raidEnd");
 
-    if (raidStart) sound.play("roundStart");
+    if (gameStart) sound.play("deal");
+    else if (raidStart) sound.play("roundStart");
     if (play) sound.play("play");
     if (take) {
+      const dogKept = take.from === "player" && view.dogHolderId === take.targetId;
       window.setTimeout(
-        () => sound.play(take.from === "player" ? "steal" : "take"),
+        () =>
+          sound.play(
+            dogKept ? "dogKept" : take.from === "player" ? "steal" : "take"
+          ),
         180
       );
       if (take.tile.kind === "boss") {
         window.setTimeout(() => sound.play("boss"), 420);
       }
     }
-    if (dog) window.setTimeout(() => sound.play("dog"), 120);
-    if (bossLost) window.setTimeout(() => sound.play("boss"), 120);
+    if (dogTaken) window.setTimeout(() => sound.play("dog"), 120);
+    if (dogGiven) window.setTimeout(() => sound.play("dogGiven"), 120);
+    if (bossLost) {
+      window.setTimeout(() => sound.play("bossLost"), 120);
+    } else if (
+      raidEnd &&
+      view.players.some((player) =>
+        player.loot.some((tile) => tile.kind === "boss" && tile.raid === view.raid)
+      )
+    ) {
+      window.setTimeout(() => sound.play("bossKept"), 120);
+    }
     if (raidEnd) window.setTimeout(() => sound.play("roundEnd"), 300);
     if (view.pending?.actorId === myId) {
       window.setTimeout(() => sound.play("prompt"), 260);
@@ -425,33 +462,37 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
             renderOpponent(sideOpponents[0], "seat--side seat--side-left")}
 
             <section className={tableClassName} aria-label="牌桌中央">
-            <div className="table__round">
-              <span className="table__round-index">0{view.raid}</span>
-              <div className="table__round-copy">
-                <p className="eyebrow">RAID {view.raid} / 4</p>
-                <h2>
-                  {raidInfo.name}
-                  <span>{raidInfo.en}</span>
-                </h2>
+            <div className="table__head">
+              <div className="table__round">
+                <span className="table__round-index">0{view.raid}</span>
+                <div className="table__round-copy">
+                  <p className="eyebrow">RAID {view.raid} / 4</p>
+                  <h2>
+                    {raidInfo.name}
+                    <span>{raidInfo.en}</span>
+                  </h2>
+                </div>
+                <span className="table__round-icon" aria-hidden="true">
+                  <RaidIcon raid={view.raid} size={42} />
+                </span>
               </div>
-              <span
-                key={`${view.currentPlayerId ?? "none"}-${pending?.kind ?? "none"}`}
-                className={[
-                  "turn-pill",
-                  myTurn ? "turn-pill--you" : "",
-                  pendingMine ? "turn-pill--choose" : ""
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                role="status"
-                aria-live="polite"
-              >
-                <i />
-                {turnText}
-              </span>
-              <span className="table__round-icon" aria-hidden="true">
-                <RaidIcon raid={view.raid} size={42} />
-              </span>
+              <div className="table__status">
+                <span
+                  key={`${view.currentPlayerId ?? "none"}-${pending?.kind ?? "none"}`}
+                  className={[
+                    "turn-pill",
+                    myTurn ? "turn-pill--you" : "",
+                    pendingMine ? "turn-pill--choose" : ""
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  role="status"
+                  aria-live="polite"
+                >
+                  <i />
+                  {turnText}
+                </span>
+              </div>
             </div>
   
             <div className="table__center" data-discard>

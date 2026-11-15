@@ -2,17 +2,25 @@ export type SoundName =
   | "click"
   | "select"
   | "play"
+  | "deal"
   | "take"
   | "steal"
   | "dog"
+  | "dogGiven"
+  | "dogKept"
   | "boss"
+  | "bossKept"
+  | "bossLost"
   | "roundStart"
   | "roundEnd"
   | "win"
   | "lose"
   | "error"
   | "prompt"
-  | "turn";
+  | "tick"
+  | "turn"
+  | "copy"
+  | "reconnect";
 
 const MUTE_KEY = "art-robbery.muted.v1";
 
@@ -154,12 +162,22 @@ class SoundEngine {
       case "click":
         this.tone(context, t, { freq: 860, duration: 0.035, gain: 0.22, type: "sine" });
         break;
+      case "copy":
+        this.tone(context, t, { freq: 880, duration: 0.035, gain: 0.12, type: "sine" });
+        this.tone(context, t + 0.05, { freq: 1174, duration: 0.05, gain: 0.1, type: "sine" });
+        break;
       case "select":
         this.tone(context, t, { freq: 620, endFreq: 760, duration: 0.07, gain: 0.24, type: "triangle" });
         break;
       case "play":
         this.noise(context, t, { duration: 0.09, gain: 0.18, type: "highpass", freq: 900 });
         this.tone(context, t + 0.01, { freq: 190, endFreq: 150, duration: 0.1, gain: 0.2, type: "sine" });
+        break;
+      case "deal":
+        this.noise(context, t, { duration: 0.05, gain: 0.1, type: "highpass", freq: 1200 });
+        this.noise(context, t + 0.06, { duration: 0.05, gain: 0.09, type: "highpass", freq: 1600 });
+        this.noise(context, t + 0.12, { duration: 0.07, gain: 0.08, type: "bandpass", freq: 900, endFreq: 1500 });
+        this.tone(context, t + 0.02, { freq: 180, endFreq: 140, duration: 0.12, gain: 0.12, type: "sine" });
         break;
       case "take":
         this.tone(context, t, { freq: 680, endFreq: 920, duration: 0.08, gain: 0.22, type: "triangle" });
@@ -173,9 +191,25 @@ class SoundEngine {
         this.tone(context, t, { freq: 210, endFreq: 180, duration: 0.08, gain: 0.22, type: "square" });
         this.tone(context, t + 0.11, { freq: 250, endFreq: 205, duration: 0.07, gain: 0.18, type: "square" });
         break;
+      case "dogGiven":
+        this.tone(context, t, { freq: 500, endFreq: 760, duration: 0.08, gain: 0.16, type: "triangle" });
+        this.tone(context, t + 0.09, { freq: 760, endFreq: 980, duration: 0.07, gain: 0.12, type: "sine" });
+        break;
+      case "dogKept":
+        this.tone(context, t, { freq: 300, endFreq: 230, duration: 0.12, gain: 0.16, type: "triangle" });
+        this.tone(context, t + 0.08, { freq: 180, endFreq: 140, duration: 0.14, gain: 0.13, type: "sine" });
+        break;
       case "boss":
         this.tone(context, t, { freq: 110, endFreq: 104, duration: 0.42, gain: 0.28, type: "sine" });
         this.tone(context, t, { freq: 165, endFreq: 160, duration: 0.3, gain: 0.16, type: "triangle" });
+        break;
+      case "bossKept":
+        this.tone(context, t, { freq: 98, duration: 0.45, gain: 0.12, type: "sine" });
+        this.arpeggio(context, t, [196, 247, 294], 0.09, 0.14);
+        break;
+      case "bossLost":
+        this.tone(context, t, { freq: 180, endFreq: 90, duration: 0.35, gain: 0.18, type: "sawtooth" });
+        this.tone(context, t + 0.1, { freq: 120, endFreq: 70, duration: 0.3, gain: 0.13, type: "sine" });
         break;
       case "roundStart":
         this.arpeggio(context, t, [392, 523], 0.08, 0.18);
@@ -195,8 +229,14 @@ class SoundEngine {
       case "prompt":
         this.arpeggio(context, t, [880, 1174], 0.07, 0.16);
         break;
+      case "tick":
+        this.tone(context, t, { freq: 1320, duration: 0.025, gain: 0.09, type: "sine" });
+        break;
       case "turn":
         this.tone(context, t, { freq: 660, duration: 0.05, gain: 0.14, type: "sine" });
+        break;
+      case "reconnect":
+        this.arpeggio(context, t, [440, 660], 0.09, 0.14);
         break;
     }
   }

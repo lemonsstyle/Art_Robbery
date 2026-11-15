@@ -5373,7 +5373,7 @@ button:disabled {
 
 /* Table side rails and horizontal player score/hand row */
 
-.table__round .turn-pill {
+.table__status .turn-pill {
   flex: 0 0 auto;
   margin-left: auto;
   min-height: 28px;
@@ -5448,7 +5448,7 @@ button:disabled {
 }
 
 @media (max-width: 900px) {
-  .table__round .turn-pill {
+  .table__status .turn-pill {
     min-height: 24px;
     padding: 0 8px;
     font-size: 9px;
@@ -5815,7 +5815,7 @@ button:disabled {
 
 /* Strong turn indication */
 
-.table__round .turn-pill {
+.table__status .turn-pill {
   min-height: 36px;
   padding: 0 14px;
   font-size: 12px;
@@ -5824,13 +5824,13 @@ button:disabled {
   animation: turnPop 0.38s var(--ease) both;
 }
 
-.table__round .turn-pill i {
+.table__status .turn-pill i {
   background: var(--red);
   animation: turnPulse 1.4s infinite;
 }
 
-.table__round .turn-pill--you i,
-.table__round .turn-pill--choose i {
+.table__status .turn-pill--you i,
+.table__status .turn-pill--choose i {
   background: var(--cream);
 }
 
@@ -5963,7 +5963,7 @@ button:disabled {
 }
 
 @media (max-width: 900px) {
-  .table__round .turn-pill {
+  .table__status .turn-pill {
     min-height: 30px;
     padding: 0 10px;
     font-size: 10px;
@@ -5984,7 +5984,7 @@ button:disabled {
 }
 
 @media (max-width: 620px) {
-  .table__round .turn-pill {
+  .table__status .turn-pill {
     min-height: 28px;
     padding: 0 8px;
     font-size: 9px;
@@ -6754,9 +6754,97 @@ button:disabled {
     white-space: nowrap;
   }
 
-  .table-zone--with-sides .table__round .turn-pill {
+  .table-zone--with-sides .table__status .turn-pill {
     min-height: 22px;
     padding: 0 7px;
     font-size: 8px;
+  }
+}
+
+/* Keep the 3x3 middle grid fully visible on short desktop viewports. The
+   centre is a flex child that can shrink below the grid's fixed height, so
+   size the tiles from the centre's actual height instead. */
+@supports (container-type: size) {
+  @media (min-width: 901px) {
+    .table__center {
+      container-type: size;
+    }
+
+    .table__middle {
+      --middle-tile: clamp(20px, calc((100cqh - 28px) / 3), 76px);
+      grid-template-columns: repeat(3, var(--middle-tile));
+      gap: 8px;
+    }
+
+    .table__middle .tile {
+      --tile: var(--middle-tile);
+    }
+
+    .table__slot-empty {
+      width: var(--middle-tile);
+    }
+  }
+}
+
+/* Mobile/default: round label and turn status share the compact header row. */
+.table__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: clamp(4px, 1.2dvh, 10px);
+  border-bottom: 1px solid var(--line);
+}
+
+.table__round {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.table__status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  text-align: right;
+}
+
+.table__status .turn-pill {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+@media (min-width: 901px) {
+  .table__head {
+    display: contents;
+  }
+
+  .table__round {
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    width: min(220px, 18%);
+    transform: translateY(-50%);
+  }
+
+  .table__status {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    width: min(220px, 18%);
+    transform: translateY(-50%);
   }
 }

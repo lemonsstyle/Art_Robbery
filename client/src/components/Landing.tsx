@@ -13,7 +13,7 @@ interface LandingProps {
 export function Landing({ connected, onCreate, onJoin, onRules }: LandingProps) {
   const initialCode = useMemo(() => {
     const room = new URLSearchParams(location.search).get("room");
-    return room ? room.toUpperCase().slice(0, 4) : "";
+    return room ? room.toUpperCase().slice(0, 6) : "";
   }, []);
   const [name, setName] = useState(savedName());
   const [code, setCode] = useState(initialCode);
@@ -114,8 +114,8 @@ export function Landing({ connected, onCreate, onJoin, onRules }: LandingProps) 
             onSubmit={(event) => {
               event.preventDefault();
               if (!requireName()) return;
-              if (code.length !== 4) {
-                setHint("房间码是 4 个字母。");
+              if (code.length !== 6) {
+                setHint("房间码是 6 个字母。");
                 return;
               }
               onJoin(code, name.trim());
@@ -127,10 +127,10 @@ export function Landing({ connected, onCreate, onJoin, onRules }: LandingProps) 
                 className="input input--code"
                 value={code}
                 onChange={(event) =>
-                  setCode(event.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4))
+                  setCode(event.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 6))
                 }
-                placeholder="ABCD"
-                maxLength={4}
+                placeholder="ABCDEF"
+                maxLength={6}
                 inputMode="text"
                 autoComplete="off"
                 spellCheck={false}

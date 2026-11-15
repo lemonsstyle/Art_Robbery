@@ -6,6 +6,19 @@ import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocket, WebSocketServer } from "ws";
 import { Game, GameError, MAX_PLAYERS, QUICK_CHAT } from "@steal/shared";
+import {
+  HEARTBEAT_INTERVAL_MS,
+  MAX_CLIENTS,
+  MAX_CONNECTIONS_PER_IP,
+  MESSAGE_BURST,
+  UNSEATED_IDLE_MS,
+  joinBlocked,
+  pruneFailures,
+  recordJoinFailure,
+  takeToken,
+  type FailureWindow,
+  type TokenBucket
+} from "./limits.js";
 import { RoomStore, type Room, type RoomPlayer } from "./rooms.js";
 
 const CLIENT_DIST = fileURLToPath(new URL("../../client/dist", import.meta.url));
@@ -49,6 +62,22 @@ function readBoolean(message: ClientMessage, key: string): boolean {
   return message[key] === true;
 }
 
+function normalizeIp(ip: string | undefined): string {
+  if (!ip) return "unknown";
+  return ip.startsWith("::ffff:") ? ip.slice(7) : ip;
+}
+
+function clientIp(request: IncomingMessage): string {
+  const remote = normalizeIp(request.socket.remoteAddress);
+  const forwarded = request.headers["x-forwarded-for"];
+  const first = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+  const candidate = typeof first === "string" ? first.split(",")[0]?.trim() : "";
+  if (candidate && (remote === "127.0.0.1" || remote === "::1" || process.env.TRUST_PROXY === "1")) {
+    return normalizeIp(candidate);
+  }
+  return remote;
+}
+
 export function startServer(
   port = Number(process.env.PORT ?? 8787),
   host = process.env.HOST ?? "0.0.0.0"
@@ -56,6 +85,33 @@ export function startServer(
   const store = new RoomStore();
   const sessions = new WeakMap<WebSocket, Session>();
   const lastChatAt = new Map<string, number>();
+  const ipConnections = new Map<string, number>();
+  const joinFailures = new Map<string, FailureWindow>();
+  const messageBuckets = new WeakMap<WebSocket, TokenBucket>();
+  const alive = new WeakMap<WebSocket, boolean>();
+  const lastMessageAt = new WeakMap<WebSocket, number>();
+  const socketIps = new WeakMap<WebSocket, string>();
+
+  const sweepRooms = (): void => {
+    for (const room of store.sweep()) {
+      const notice =
+        room.gameEndedAt != null
+          ? "牌局结束超过 10 分钟无操作，房间已关闭"
+          : room.game == null
+            ? "房间超过 10 分钟未开始，已关闭"
+            : null;
+      for (const player of room.players) {
+        lastChatAt.delete(player.id);
+        const socket = player.socket;
+        if (!socket || !player.connected) continue;
+        if (notice) send(socket, { type: "error", message: notice });
+        socket.close();
+        player.socket = null;
+        player.connected = false;
+      }
+    }
+    pruneFailures(joinFailures, Date.now());
+  };
 
   const broadcast = (room: Room): void => {
     for (const player of room.players) {
@@ -68,6 +124,10 @@ export function startServer(
     const game = room.game;
     if (game?.phase === "RAID_END" && game.phaseEndsAt == null) {
       game.phaseEndsAt = Date.now() + 2800;
+    }
+    if (game?.phase === "GAME_END" && room.gameEndedAt == null) {
+      room.gameEndedAt = Date.now();
+      room.updatedAt = room.gameEndedAt;
     }
     broadcast(room);
     schedule(room);
@@ -163,6 +223,7 @@ export function startServer(
     player.connected = false;
     player.socket = null;
     player.lastSeen = Date.now();
+    lastChatAt.delete(player.id);
     room.updatedAt = Date.now();
     store.transferHost(room);
     if (!room.game) {
@@ -194,10 +255,48 @@ export function startServer(
 
   const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 64 * 1024 });
 
-  wss.on("connection", (socket: WebSocket) => {
+  wss.on("connection", (socket: WebSocket, request: IncomingMessage) => {
+    socket.on("error", () => socket.terminate());
+    const ip = clientIp(request);
+    if (wss.clients.size > MAX_CLIENTS) {
+      send(socket, { type: "error", message: "服务器连接已满，请稍后再试" });
+      socket.close(1008, "server full");
+      return;
+    }
+    const current = ipConnections.get(ip) ?? 0;
+    if (current >= MAX_CONNECTIONS_PER_IP) {
+      send(socket, { type: "error", message: "同一网络连接数过多，请稍后再试" });
+      socket.close(1008, "ip limit");
+      return;
+    }
+    ipConnections.set(ip, current + 1);
+    socketIps.set(socket, ip);
+    messageBuckets.set(socket, { tokens: MESSAGE_BURST, updatedAt: Date.now() });
+    alive.set(socket, true);
+    lastMessageAt.set(socket, Date.now());
+
+    let released = false;
+    const releaseIp = () => {
+      if (released) return;
+      released = true;
+      const next = (ipConnections.get(ip) ?? 1) - 1;
+      if (next <= 0) ipConnections.delete(ip);
+      else ipConnections.set(ip, next);
+    };
+
     let session: Session | undefined;
 
     socket.on("message", (raw) => {
+      const now = Date.now();
+      lastMessageAt.set(socket, now);
+      alive.set(socket, true);
+      const bucket = messageBuckets.get(socket);
+      if (bucket && !takeToken(bucket, now)) {
+        send(socket, { type: "error", message: "操作太频繁，连接已断开" });
+        socket.close(1008, "rate limit");
+        return;
+      }
+
       let message: ClientMessage;
       try {
         const parsed = JSON.parse(raw.toString()) as unknown;
@@ -216,7 +315,11 @@ export function startServer(
         switch (message.type) {
           case "create": {
             if (session) throw new Error("你已经在房间里了");
-            const { room, player } = store.create(readString(message, "name"));
+            sweepRooms();
+            const { room, player } = store.create(
+              readString(message, "name"),
+              socketIps.get(socket) ?? ""
+            );
             attach(room, player, socket);
             session = { code: room.code, playerId: player.id };
             sessions.set(socket, session);
@@ -232,8 +335,22 @@ export function startServer(
           }
           case "join": {
             if (session) throw new Error("你已经在房间里了");
+            sweepRooms();
+            const ip = socketIps.get(socket) ?? "unknown";
+            const now = Date.now();
+            if (joinBlocked(joinFailures.get(ip), now)) {
+              throw new Error("加入尝试太频繁，请稍后再试");
+            }
             const code = readString(message, "code").trim().toUpperCase();
-            const { room, player } = store.join(code, readString(message, "name"));
+            let joined: { room: Room; player: RoomPlayer };
+            try {
+              joined = store.join(code, readString(message, "name"));
+            } catch (error) {
+              recordJoinFailure(joinFailures, ip, now);
+              throw error;
+            }
+            joinFailures.delete(ip);
+            const { room, player } = joined;
             attach(room, player, socket);
             session = { code: room.code, playerId: player.id };
             sessions.set(socket, session);
@@ -249,6 +366,7 @@ export function startServer(
           }
           case "rejoin": {
             if (session) throw new Error("你已经在房间里了");
+            sweepRooms();
             const code = readString(message, "code").trim().toUpperCase();
             const { room, player } = store.rejoin(
               code,
@@ -277,6 +395,7 @@ export function startServer(
             if (seats.length < 2) throw new Error("至少需要 2 名在线玩家");
             room.players = room.players.filter((player) => player.connected).slice(0, MAX_PLAYERS);
             room.game = new Game(room.code, seats, { hostId: room.hostId });
+            room.gameEndedAt = null;
             settle(room);
             return;
           }
@@ -323,6 +442,7 @@ export function startServer(
             room.players = connected;
             const seats = store.seatsFor(room);
             room.game = new Game(room.code, seats, { hostId: room.hostId });
+            room.gameEndedAt = null;
             settle(room);
             return;
           }
@@ -335,6 +455,7 @@ export function startServer(
                 if (room.game) {
                   detach(room, player);
                 } else {
+                  lastChatAt.delete(player.id);
                   store.removePlayer(room, player.id);
                   if (store.rooms.has(room.code)) settle(room);
                 }
@@ -355,6 +476,7 @@ export function startServer(
               throw new Error("发得太快了，缓一下");
             }
             lastChatAt.set(player.id, now);
+            room.updatedAt = now;
             const chat = {
               type: "chat",
               playerId: player.id,
@@ -379,7 +501,10 @@ export function startServer(
       }
     });
 
+    socket.on("pong", () => alive.set(socket, true));
+
     socket.on("close", () => {
+      releaseIp();
       const active = sessions.get(socket);
       if (!active) return;
       const room = store.get(active.code);
@@ -475,7 +600,26 @@ export function startServer(
     }
   }
 
-  const sweepTimer = setInterval(() => store.sweep(), 10 * 60 * 1000);
+  const sweepTimer = setInterval(sweepRooms, 60 * 1000);
+  const heartbeatTimer = setInterval(() => {
+    const now = Date.now();
+    for (const client of wss.clients) {
+      if (alive.get(client) === false) {
+        client.terminate();
+        continue;
+      }
+      alive.set(client, false);
+      try {
+        client.ping();
+      } catch {
+        client.terminate();
+        continue;
+      }
+      if (!sessions.has(client) && now - (lastMessageAt.get(client) ?? now) >= UNSEATED_IDLE_MS) {
+        client.close(1008, "idle");
+      }
+    }
+  }, HEARTBEAT_INTERVAL_MS);
 
   server.listen(port, host, () => {
     const address = server.address();
@@ -491,6 +635,7 @@ export function startServer(
     store,
     close: async () => {
       clearInterval(sweepTimer);
+      clearInterval(heartbeatTimer);
       for (const room of store.rooms.values()) {
         store.clearTimers(room);
         for (const timer of room.disconnectTimers.values()) clearTimeout(timer);

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { AddressInfo } from "node:net";
 import { WebSocket } from "ws";
+import { JOIN_FAILURE_LIMIT, MAX_CONNECTIONS_PER_IP, MESSAGE_BURST } from "../src/limits";
 import { startServer } from "../src/index";
 
 interface Message {
@@ -121,7 +122,7 @@ describe("websocket flow", () => {
     a.send({ type: "create", name: "阿飞" });
     const sessionA = await a.next("session");
     await a.next("state");
-    expect(sessionA.code).toMatch(/^[A-Z]{4}$/);
+    expect(sessionA.code).toMatch(/^[A-Z]{6}$/);
 
     b.send({ type: "join", code: sessionA.code, name: "小满" });
     await b.next("session");
@@ -163,5 +164,66 @@ describe("websocket flow", () => {
 
     a.close();
     b.close();
+  });
+
+  it("rejects connections beyond the per-ip limit", async () => {
+    const app = startServer(0, "127.0.0.1");
+    apps.push(app);
+    if (!app.server.listening) {
+      await new Promise<void>((resolve) => app.server.once("listening", () => resolve()));
+    }
+    const port = (app.server.address() as AddressInfo).port;
+    const url = `ws://127.0.0.1:${port}/ws`;
+    const peers: Peer[] = [];
+    for (let index = 0; index < MAX_CONNECTIONS_PER_IP; index += 1) {
+      const peer = new Peer(url);
+      await peer.open();
+      peers.push(peer);
+    }
+    const extra = new Peer(url);
+    await extra.open();
+    const error = await extra.next("error");
+    expect(String(error.message)).toContain("连接数过多");
+    for (const peer of peers) peer.close();
+    extra.close();
+  });
+
+  it("disconnects clients that flood messages", async () => {
+    const app = startServer(0, "127.0.0.1");
+    apps.push(app);
+    if (!app.server.listening) {
+      await new Promise<void>((resolve) => app.server.once("listening", () => resolve()));
+    }
+    const port = (app.server.address() as AddressInfo).port;
+    const url = `ws://127.0.0.1:${port}/ws`;
+    const peer = new Peer(url);
+    await peer.open();
+    for (let index = 0; index < MESSAGE_BURST + 5; index += 1) {
+      peer.send({ type: "ping" });
+    }
+    const error = await peer.next("error");
+    expect(String(error.message)).toContain("太频繁");
+    peer.close();
+  });
+
+  it("rate limits repeated failed joins from one ip", async () => {
+    const app = startServer(0, "127.0.0.1");
+    apps.push(app);
+    if (!app.server.listening) {
+      await new Promise<void>((resolve) => app.server.once("listening", () => resolve()));
+    }
+    const port = (app.server.address() as AddressInfo).port;
+    const url = `ws://127.0.0.1:${port}/ws`;
+    const peer = new Peer(url);
+    await peer.open();
+    for (let index = 0; index < JOIN_FAILURE_LIMIT + 1; index += 1) {
+      peer.send({ type: "join", code: "ZZZZZZ", name: `P${index}` });
+    }
+    const errors = [];
+    for (let index = 0; index < JOIN_FAILURE_LIMIT + 1; index += 1) {
+      errors.push(await peer.next("error"));
+    }
+    expect(String(errors.at(-1)?.message)).toContain("太频繁");
+    peer.close();
   });
 });

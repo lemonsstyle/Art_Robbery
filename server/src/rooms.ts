@@ -6,6 +6,7 @@ import {
   type Seat
 } from "@steal/shared";
 import type { WebSocket } from "ws";
+import { MAX_ROOMS_PER_IP } from "./limits.js";
 
 export interface RoomPlayer {
   id: string;
@@ -22,6 +23,8 @@ export interface Room {
   players: RoomPlayer[];
   hostId: string;
   game: Game | null;
+  creatorIp: string;
+  gameEndedAt: number | null;
   createdAt: number;
   updatedAt: number;
   phaseTimer: ReturnType<typeof setTimeout> | null;
@@ -32,10 +35,26 @@ export interface Room {
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
+export const MAX_ROOMS = 50;
+export const LOBBY_TTL_MS = 10 * 60 * 1000;
+export const GAME_OVER_TTL_MS = 10 * 60 * 1000;
+const CODE_LENGTH = 6;
+
 export class RoomStore {
   readonly rooms = new Map<string, Room>();
 
-  create(name: string): { room: Room; player: RoomPlayer } {
+  create(name: string, creatorIp = ""): { room: Room; player: RoomPlayer } {
+    if (this.rooms.size >= MAX_ROOMS) {
+      throw new Error(`房间已满（最多 ${MAX_ROOMS} 间），请稍后再试`);
+    }
+    if (creatorIp) {
+      const owned = Array.from(this.rooms.values()).filter(
+        (room) => room.creatorIp === creatorIp
+      ).length;
+      if (owned >= MAX_ROOMS_PER_IP) {
+        throw new Error(`同一网络最多创建 ${MAX_ROOMS_PER_IP} 个房间，请先关闭旧房间`);
+      }
+    }
     const code = this.uniqueCode();
     const player = this.makePlayer(this.cleanName(name), 0);
     const now = Date.now();
@@ -44,6 +63,8 @@ export class RoomStore {
       players: [player],
       hostId: player.id,
       game: null,
+      creatorIp,
+      gameEndedAt: null,
       createdAt: now,
       updatedAt: now,
       phaseTimer: null,
@@ -157,13 +178,26 @@ export class RoomStore {
     return view;
   }
 
-  sweep(now = Date.now()): void {
+  sweep(now = Date.now()): Room[] {
+    const removed: Room[] = [];
     for (const room of this.rooms.values()) {
+      if (room.gameEndedAt != null && now - room.updatedAt >= GAME_OVER_TTL_MS) {
+        this.deleteRoom(room);
+        removed.push(room);
+        continue;
+      }
+      if (!room.game && now - room.updatedAt >= LOBBY_TTL_MS) {
+        this.deleteRoom(room);
+        removed.push(room);
+        continue;
+      }
       const connected = room.players.some((player) => player.connected);
       if (room.players.length === 0 || (!connected && now - room.updatedAt > 2 * 60 * 60 * 1000)) {
         this.deleteRoom(room);
+        removed.push(room);
       }
     }
+    return removed;
   }
 
   seatsFor(room: Room): Seat[] {
@@ -236,7 +270,7 @@ export class RoomStore {
   private uniqueCode(): string {
     for (let attempt = 0; attempt < 100; attempt += 1) {
       let code = "";
-      for (let index = 0; index < 4; index += 1) {
+      for (let index = 0; index < CODE_LENGTH; index += 1) {
         code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
       }
       if (!this.rooms.has(code)) return code;

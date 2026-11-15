@@ -24,6 +24,7 @@ shared/src
 
 server/src
   rooms.ts        房间/座位/房主/重连令牌/过期回收
+  limits.ts       连接数、消息频率、加入失败和建房限额
   index.ts        HTTP + WebSocket 协议、计时器、断线托管、静态托管
 
 client/src
@@ -48,8 +49,9 @@ client/src
   lib/clipboard.ts     复制降级方案
   styles.css           设计 token、响应式布局、全部动效关键帧
 
-client/public/audio/chat-1.mp3 … chat-6.mp3
+client/public/audio/chat-1.mp3 … chat-7.mp3
 deploy/art-robbery.service
+deploy/nginx-art-robbery.conf
 ```
 
 ### 常用命令
@@ -142,7 +144,11 @@ PORT=8788 HOST=127.0.0.1 npm start
 
 这些数值集中在 `server/src/limits.ts` 和 `server/src/rooms.ts` 顶部的常量里，按机器配置调整即可。
 
-Nginx 只监听 8787，不占用 80/443；本机 Node 只绑定 127.0.0.1:8788。首次部署或修改 Nginx 配置：
+Nginx 只监听 8787，不占用 80/443；本机 Node 只绑定 127.0.0.1:8788。
+
+> 当前配置只提供 HTTP，没有 TLS；公开分享前建议配置域名和证书，否则会话 token 和牌局内容在传输中是明文。
+
+首次部署或修改 Nginx 配置：
 
 ```bash
 sudo apt-get install -y nginx
@@ -184,7 +190,7 @@ journalctl -u art-robbery -f
 
 unit 里的 Node 路径是当前 nvm 版本（`v22.23.2`）；升级 Node 后需要同步修改 `ExecStart`。
 
-Nginx 配置在 `deploy/nginx-art-robbery.conf`。修改后先 `sudo nginx -t`，通过再 `sudo systemctl reload nginx`。当前配置还限制了 `/ws` 握手频率（5 次/秒、突发 10 次），并只允许 `127.0.0.1`/`::1` 访问 `/health`；外部监控需要把监控 IP 加进 `allow` 列表。
+Nginx 配置在 `deploy/nginx-art-robbery.conf`。修改后先 `sudo nginx -t`，通过再 `sudo systemctl reload nginx`。当前配置还限制了 `/ws` 握手频率（5 次/秒、突发 10 次）和每 IP 12 条 WebSocket、20 r/s HTTP 请求，并只允许 `127.0.0.1`/`::1` 访问 `/health`；外部监控需要把监控 IP 加进 `allow` 列表。
 
 房间和对局保存在内存里，**服务重启会清空所有房间**。如需长期保留，可以后续把房间快照落到 SQLite/Redis。
 
@@ -289,8 +295,8 @@ Nginx 配置在 `deploy/nginx-art-robbery.conf`。修改后先 `sudo nginx -t`�
 
 - 房间和对局保存在内存里，服务重启会清空。
 - 对连接中的玩家没有强制出牌超时；只对掉线玩家做自动出牌、待决策自动选择和看门狗超时。挂机玩家可能让房间一直等待。
-- 没有观战、自由文本聊天、持久化存档和请求限流（快捷语白名单除外）；这是面向朋友的私有桌，不是公开大厅。
-- 代码已纳入本地 Git；首次推送前需要配置远程仓库（`git remote add origin <仓库地址>`）和凭据。
+- 没有观战、自由文本聊天和持久化存档；连接、建房、消息和加入失败都有限流。这是面向朋友的私有桌，不是公开大厅。
+- 代码已推送到 `origin/main`；远程仓库和凭据已配置。
 
 ## 测试与验收
 
@@ -306,14 +312,14 @@ npm run build     # shared → server → client
 - 发牌、同值圆片选择、同值同白点自动拿取、抢牌、看门狗两条分支、老板保留/丢失。
 - 完整四轮自动对局、终局结果、对手手牌不泄漏。
 - 房间创建/加入/满员/重名/令牌重连。
-- WebSocket 建房、加入、开局、出牌的真实消息流。
+- WebSocket 建房、加入、开局、出牌的真实消息流，以及每 IP 连接/建房、消息洪泛和加入失败限流。
 
 手工验收路径：两个浏览器窗口 → 一个建房、一个用房间码加入 → 房主开始 → 出牌、选圆片、终局结算 → 再来一局。手机端再用同一局验证单屏不滚动、快捷语按钮和九宫格点击。
 
 ## 运维
 
-- 健康检查：`GET /health` 返回房间数、在线玩家数、uptime。
+- 健康检查：`GET /health` 返回房间数、在线玩家数、uptime；Nginx 只允许 `127.0.0.1`/`::1` 访问。
 - 静态资源：`/assets/*` 长缓存，`index.html` no-cache。
 - 安全响应头：CSP、`X-Content-Type-Options`、`Referrer-Policy`、`X-Frame-Options`。
-- 房间清理：无人在线超过 2 小时的房间会被回收；大厅掉线座位 90 秒后移除。
+- 房间清理：未开始大厅 5 分钟无活动、已结束房间 5 分钟无操作会被回收；所有玩家掉线的牌局连续 10 分钟没有进展才回收；大厅掉线座位 90 秒后移除。
 - 服务日志：`journalctl -u art-robbery -f`；重启后房间清空是预期行为。

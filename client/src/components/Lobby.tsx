@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { MAX_PLAYERS, type GameView } from "@steal/shared";
-import { CheckIcon, CopyIcon, LeaveIcon, LinkIcon, RulesIcon } from "./Icons";
+import {
+  CheckIcon,
+  CopyIcon,
+  LeaveIcon,
+  LinkIcon,
+  RulesIcon,
+  SoundOffIcon,
+  SoundOnIcon
+} from "./Icons";
 import { copyText } from "../lib/clipboard";
 import { sound } from "../lib/sound";
 
@@ -16,6 +24,7 @@ export function Lobby({ view, myId, onStart, onLeave, onRules }: LobbyProps) {
   const [copied, setCopied] = useState<"link" | "code" | null>(null);
   const [copyHint, setCopyHint] = useState<string | null>(null);
   const [manualText, setManualText] = useState<string | null>(null);
+  const [muted, setMuted] = useState(() => sound.isMuted());
   const manualRef = useRef<HTMLInputElement>(null);
   const me = view.players.find((player) => player.id === myId);
   const isHost = view.hostId === myId;
@@ -56,6 +65,20 @@ export function Lobby({ view, myId, onStart, onLeave, onRules }: LobbyProps) {
           <span className="room-chip">房间 {view.code}</span>
         </div>
         <div className="topbar__actions">
+          <button
+            className="icon-button"
+            type="button"
+            onClick={() => {
+              sound.unlock();
+              if (!muted) sound.play("click");
+              const next = sound.toggle();
+              setMuted(next);
+            }}
+            aria-label={muted ? "开启音效和音乐" : "关闭音效和音乐"}
+            title={muted ? "开启音效和音乐" : "关闭音效和音乐"}
+          >
+            {muted ? <SoundOffIcon size={20} /> : <SoundOnIcon size={20} />}
+          </button>
           <button className="icon-button" type="button" onClick={onRules} aria-label="规则">
             <RulesIcon size={20} />
           </button>

@@ -35,6 +35,19 @@ export default function App() {
   const [rulesOpen, setRulesOpen] = useState(false);
   const view = api.view;
   const session = api.session;
+  const musicScene = !view
+    ? session
+      ? "off"
+      : "lobby"
+    : view.phase === "GAME_END"
+      ? "gameover"
+      : view.phase === "LOBBY"
+        ? "lobby"
+        : "off";
+
+  useEffect(() => {
+    sound.setMusicScene(musicScene);
+  }, [musicScene]);
 
   useEffect(() => {
     if (!api.error) return;

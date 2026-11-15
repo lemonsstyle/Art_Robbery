@@ -23,6 +23,11 @@ export type SoundName =
   | "reconnect";
 
 const MUTE_KEY = "art-robbery.muted.v1";
+const MUSIC_URL = "/audio/lobby-covert-affair.mp3";
+const MUSIC_VOLUME = 0.9;
+const GAME_OVER_OFFSETS = [0.2, 0.5, 0.78];
+
+export type MusicScene = "off" | "lobby" | "gameover";
 
 class SoundEngine {
   private context: AudioContext | null = null;
@@ -30,6 +35,15 @@ class SoundEngine {
   private muted = false;
   private voiceBuffers = new Map<string, AudioBuffer>();
   private voiceLoads = new Map<string, Promise<AudioBuffer | null>>();
+  private musicGain: GainNode | null = null;
+  private musicElement: HTMLAudioElement | null = null;
+  private musicMediaSource: MediaElementAudioSourceNode | null = null;
+  private musicScene: MusicScene = "off";
+  private musicStopTimer: number | null = null;
+  private musicToken = 0;
+  private musicStartToken = 0;
+  private gameOverOffsetIndex = 0;
+  private gameOverOffset = GAME_OVER_OFFSETS[0];
 
   constructor() {
     try {
@@ -50,6 +64,14 @@ class SoundEngine {
     } catch {
       // ignore storage failures
     }
+    this.fadeMusicTo(this.musicTarget(), 0.25);
+    if (
+      !muted &&
+      this.musicScene !== "off" &&
+      (!this.musicElement || this.musicElement.paused)
+    ) {
+      this.playMusic(this.musicScene, false);
+    }
     if (!muted) this.play("click");
   }
 
@@ -60,6 +82,32 @@ class SoundEngine {
 
   unlock(): void {
     this.ensure();
+    if (
+      this.musicScene !== "off" &&
+      (!this.musicElement || this.musicElement.paused)
+    ) {
+      this.playMusic(this.musicScene, false);
+    }
+  }
+
+  setMusicScene(scene: MusicScene): void {
+    if (this.musicScene === scene) {
+      if (scene !== "off" && (!this.musicElement || this.musicElement.paused)) {
+        this.playMusic(scene, false);
+      }
+      return;
+    }
+    this.musicScene = scene;
+    if (scene === "off") {
+      this.fadeOutMusic();
+      return;
+    }
+    if (scene === "gameover") {
+      this.gameOverOffset =
+        GAME_OVER_OFFSETS[this.gameOverOffsetIndex % GAME_OVER_OFFSETS.length];
+      this.gameOverOffsetIndex += 1;
+    }
+    this.playMusic(scene, true);
   }
 
   preloadVoice(url: string): void {
@@ -154,6 +202,112 @@ class SoundEngine {
     } catch {
       return null;
     }
+  }
+
+  private musicTarget(): number {
+    return this.muted ? 0 : MUSIC_VOLUME;
+  }
+
+  private ensureMusicElement(): HTMLAudioElement | null {
+    if (typeof window === "undefined") return null;
+    if (!this.musicElement) {
+      const audio = new Audio(MUSIC_URL);
+      audio.preload = "auto";
+      audio.loop = true;
+      audio.volume = 0;
+      this.musicElement = audio;
+    }
+    return this.musicElement;
+  }
+
+  private ensureMusicMediaSource(
+    context: AudioContext
+  ): MediaElementAudioSourceNode | null {
+    const audio = this.ensureMusicElement();
+    if (!audio) return null;
+    if (!this.musicMediaSource) {
+      const gain = this.ensureMusicGain();
+      if (!gain) return null;
+      try {
+        this.musicMediaSource = context.createMediaElementSource(audio);
+        this.musicMediaSource.connect(gain);
+        audio.volume = 1;
+      } catch {
+        return null;
+      }
+    }
+    return this.musicMediaSource;
+  }
+
+  private playMusic(scene: MusicScene, resetPosition: boolean): void {
+    if (scene === "off") return;
+    const context = this.ensure();
+    const audio = this.ensureMusicElement();
+    if (!context || !audio) return;
+    this.cancelMusicStop();
+    if (!this.ensureMusicMediaSource(context)) return;
+    const token = ++this.musicStartToken;
+
+    const start = () => {
+      if (token !== this.musicStartToken || this.musicScene !== scene) return;
+      if (resetPosition) {
+        const target = scene === "gameover" ? audio.duration * this.gameOverOffset : 0;
+        if (Number.isFinite(target)) {
+          try {
+            audio.currentTime = target;
+          } catch {
+            // metadata is not ready yet
+          }
+        }
+      }
+      this.fadeMusicTo(this.musicTarget(), 0.05);
+      void audio.play().catch(() => undefined);
+    };
+
+    if (resetPosition && scene === "gameover" && audio.readyState < 1) {
+      audio.addEventListener("loadedmetadata", start, { once: true });
+      audio.load();
+      return;
+    }
+    start();
+  }
+
+  private ensureMusicGain(): GainNode | null {
+    if (!this.context) return null;
+    if (!this.musicGain) {
+      this.musicGain = this.context.createGain();
+      this.musicGain.gain.value = 0;
+      this.musicGain.connect(this.context.destination);
+    }
+    return this.musicGain;
+  }
+
+  private fadeMusicTo(value: number, duration: number): void {
+    if (!this.musicGain || !this.context) return;
+    const now = this.context.currentTime;
+    const gain = this.musicGain.gain;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(gain.value, now);
+    gain.linearRampToValueAtTime(value, now + Math.max(0.01, duration));
+  }
+
+  private fadeOutMusic(): void {
+    this.musicStartToken += 1;
+    this.fadeMusicTo(0, 0.8);
+    const token = ++this.musicToken;
+    if (this.musicStopTimer != null) window.clearTimeout(this.musicStopTimer);
+    this.musicStopTimer = window.setTimeout(() => {
+      this.musicStopTimer = null;
+      if (token === this.musicToken) this.musicElement?.pause();
+    }, 850);
+  }
+
+  private cancelMusicStop(): void {
+    if (this.musicStopTimer != null) {
+      window.clearTimeout(this.musicStopTimer);
+      this.musicStopTimer = null;
+    }
+    this.musicToken += 1;
   }
 
   private render(context: AudioContext, name: SoundName): void {

@@ -2,7 +2,7 @@
 
 Reiner Knizia《神偷大盗 / Art Robbery》的在线朋友局实现。服务端权威判规则，浏览器端只发操作意图；支持 2–5 人房间、断线重连、掉线托管和再来一局。
 
-所有牌面、圆片、图标都由代码生成，没有位图素材：卡牌用 CSS + SVG 排版，圆片用 CSS 圆形与几何图标组合；动作音效由 Web Audio 实时合成，快捷语语音是离线 TTS 文件。
+所有牌面、圆片、图标都由代码生成，没有位图素材：卡牌用 CSS + SVG 排版，圆片用 CSS 圆形与几何图标组合；动作音效由 Web Audio 实时合成，快捷语语音是离线 TTS 文件，大厅背景音乐是本地 mp3。
 
 ## 技术与结构
 
@@ -50,6 +50,7 @@ client/src
   styles.css           设计 token、响应式布局、全部动效关键帧
 
 client/public/audio/chat-1.mp3 … chat-7.mp3
+client/public/audio/lobby-covert-affair.mp3
 deploy/art-robbery.service
 deploy/nginx-art-robbery.conf
 ```
@@ -254,7 +255,8 @@ Nginx 配置在 `deploy/nginx-art-robbery.conf`。修改后先 `sudo nginx -t`�
 - 终局计分在总分下为每位玩家列出素描/雕塑/古董/画作四段赃物得分。
 - 桌面端把轮次标签和回合状态放到牌桌左右两侧，中央只保留 3×3 圆片；圆片会按剩余高度缩放，矮窗口下也不会上下裁切。
 - 全部动作都有 Web Audio 合成音效：出牌、拿片、抢牌、看门狗（交狗/留狗）、老板（拿到/保住/丢失）、轮次、开局发牌、提示、倒计时、复制、重连、胜负；顶栏可一键静音。
-- 没有背景音乐；音效保持短促轻量，避免和朋友语音或快捷语互相盖住。
+- 大厅和房间等待播放背景音乐 `lobby-covert-affair.mp3`（96kbps，流式播放）；游戏开始淡出，结算页从三个预设进度点之一淡入，避免每次都从头播放。
+- 其他音效保持短促轻量，避免和朋友语音或快捷语互相盖住。
 
 ### 交互与动效：按 `apple-design.md`
 

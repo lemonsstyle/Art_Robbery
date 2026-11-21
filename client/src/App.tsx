@@ -43,7 +43,7 @@ export default function App() {
       ? "gameover"
       : view.phase === "LOBBY"
         ? "lobby"
-        : "off";
+        : "game";
 
   useEffect(() => {
     sound.setMusicScene(musicScene);

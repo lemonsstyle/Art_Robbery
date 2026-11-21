@@ -56,6 +56,28 @@ export function GameOver({ view, myId, onRematch, onLeave }: GameOverProps) {
     const name = view.players.find((player) => player.id === event.playerId)?.name ?? "有人";
     return [{ key: `${event.playerId}-${event.tile.id}`, name }];
   });
+  const podium = result.players
+    .filter((player) => !player.eliminated)
+    .slice(0, 3);
+  const maxScore = Math.max(1, ...result.players.map((player) => player.score));
+  const rankInfo = new Map<string, { label: string; tied: boolean }>();
+  let lastScore: number | null = null;
+  let lastAlibi: number | null = null;
+  let currentRank = 0;
+  result.players.forEach((player, index) => {
+    if (player.eliminated) {
+      rankInfo.set(player.playerId, { label: "出局", tied: false });
+      return;
+    }
+    const tied = lastScore === player.score && lastAlibi === player.alibi;
+    if (!tied) currentRank = index + 1;
+    rankInfo.set(player.playerId, {
+      label: String(currentRank).padStart(2, "0"),
+      tied
+    });
+    lastScore = player.score;
+    lastAlibi = player.alibi;
+  });
 
   return (
     <div className="modal-backdrop modal-backdrop--solid">
@@ -77,12 +99,66 @@ export function GameOver({ view, myId, onRematch, onLeave }: GameOverProps) {
           )}
         </header>
 
-        <p className="gameover__section-label">最终排名</p>
+        {podium.length > 0 && (
+          <>
+            <p className="gameover__section-label">最终排名</p>
+            <div
+              className="gameover__podium"
+              style={{
+                gridTemplateColumns: `repeat(${podium.length}, minmax(0, 1fr))`
+              }}
+              role="list"
+              aria-label="最终排名前三名"
+            >
+              {podium.map((player) => {
+                const info = rankInfo.get(player.playerId);
+                const isWinner = winners.has(player.playerId);
+                return (
+                  <article
+                    className={[
+                      "podium-card",
+                      isWinner ? "is-winner" : "",
+                      player.playerId === myId ? "is-you" : ""
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    role="listitem"
+                    key={player.playerId}
+                  >
+                    <div className="podium-card__rank">
+                      {isWinner ? <CrownIcon size={18} /> : null}
+                      <span>{info?.label ?? ""}</span>
+                    </div>
+                    <h3>
+                      {player.name}
+                      {player.playerId === myId && <em>你</em>}
+                    </h3>
+                    <strong>
+                      <Score value={player.score} />
+                    </strong>
+                    <span className="podium-card__meta">
+                      白点 {player.alibi}
+                      {player.bossKept > 0 ? ` · 老板 ${player.bossKept}` : ""}
+                    </span>
+                    {info?.tied && <span className="tag tag--tie">并列</span>}
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        <p className="gameover__section-label">
+          {podium.length > 0 ? "全部计分明细" : "最终排名"}
+        </p>
 
         <div className="standings" role="list" aria-label="最终排名与计分明细">
           {result.players.map((player, index) => {
             const isWinner = winners.has(player.playerId);
-            const rank = player.eliminated ? "出局" : String(index + 1).padStart(2, "0");
+            const info = rankInfo.get(player.playerId);
+            const rank =
+              info?.label ??
+              (player.eliminated ? "出局" : String(index + 1).padStart(2, "0"));
             return (
               <article
                 className={[
@@ -113,6 +189,10 @@ export function GameOver({ view, myId, onRematch, onLeave }: GameOverProps) {
                         {player.penalty > 0 && (
                           <span className="tag tag--penalty">罚 {player.penalty} 分</span>
                         )}
+                        {info?.tied && <span className="tag tag--tie">并列</span>}
+                        {player.bossKept > 0 && (
+                          <span className="tag tag--boss">老板 ×{player.bossKept}</span>
+                        )}
                       </div>
                     </div>
                     <div className="standing__total">
@@ -121,6 +201,17 @@ export function GameOver({ view, myId, onRematch, onLeave }: GameOverProps) {
                         <Score value={player.score} />
                       </strong>
                     </div>
+                  </div>
+
+                  <div className="standing__meter" aria-hidden="true">
+                    <i
+                      style={{
+                        width: `${Math.max(
+                          4,
+                          Math.round((player.score / maxScore) * 100)
+                        )}%`
+                      }}
+                    />
                   </div>
 
                   <div className="standing__segments" aria-label={`${player.name} 的四轮赃物`}>

@@ -6848,3 +6848,164 @@ button:disabled {
     transform: translateY(-50%);
   }
 }
+
+/* Final standings: podium + score meters */
+.gameover__podium {
+  display: grid;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.podium-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 11px 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 253, 248, 0.62);
+  text-align: center;
+}
+
+.podium-card.is-winner {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, rgba(180, 138, 63, 0.2), rgba(255, 253, 248, 0.72));
+  box-shadow: inset 0 3px 0 var(--red);
+}
+
+.podium-card.is-you {
+  outline: 2px solid rgba(211, 59, 44, 0.28);
+  outline-offset: 1px;
+}
+
+.podium-card__rank {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-soft);
+}
+
+.podium-card__rank svg {
+  color: #7a5a1f;
+}
+
+.podium-card__rank span {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.podium-card h3 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  max-width: 100%;
+  margin: 3px 0 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.podium-card h3 em {
+  flex: 0 0 auto;
+  padding: 1px 4px;
+  border-radius: 99px;
+  background: var(--red);
+  color: var(--cream);
+  font-size: 8px;
+  font-style: normal;
+  font-weight: 750;
+}
+
+.podium-card strong {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.podium-card__meta {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--ink-soft);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag--tie {
+  background: rgba(20, 19, 18, 0.08);
+  color: var(--ink-soft);
+}
+
+.tag--boss {
+  background: rgba(180, 138, 63, 0.16);
+  color: #7a5a1f;
+}
+
+.standing__meter {
+  height: 5px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(20, 19, 18, 0.08);
+}
+
+.standing__meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: rgba(211, 59, 44, 0.55);
+}
+
+.standing.is-winner .standing__meter i {
+  background: var(--gold);
+}
+
+@media (max-width: 620px) {
+  .gameover__podium {
+    gap: 6px;
+  }
+
+  .podium-card {
+    padding: 8px 5px 7px;
+    border-radius: 10px;
+  }
+
+  .podium-card__rank span {
+    font-size: 17px;
+  }
+
+  .podium-card h3 {
+    gap: 3px;
+    font-size: 11px;
+  }
+
+  .podium-card h3 em {
+    font-size: 7px;
+  }
+
+  .podium-card strong {
+    font-size: 23px;
+  }
+
+  .podium-card__meta {
+    font-size: 8px;
+  }
+}
+
+@media (min-width: 900px) {
+  .standings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}

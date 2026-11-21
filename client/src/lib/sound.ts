@@ -25,9 +25,10 @@ export type SoundName =
 const MUTE_KEY = "art-robbery.muted.v1";
 const MUSIC_URL = "/audio/lobby-covert-affair.mp3";
 const MUSIC_VOLUME = 0.9;
+const MUSIC_DUCKED_VOLUME = 0.35;
 const GAME_OVER_OFFSETS = [0.2, 0.5, 0.78];
 
-export type MusicScene = "off" | "lobby" | "gameover";
+export type MusicScene = "off" | "lobby" | "game" | "gameover";
 
 class SoundEngine {
   private context: AudioContext | null = null;
@@ -97,6 +98,7 @@ class SoundEngine {
       }
       return;
     }
+    const wasPlaying = Boolean(this.musicElement && !this.musicElement.paused);
     this.musicScene = scene;
     if (scene === "off") {
       this.fadeOutMusic();
@@ -107,7 +109,7 @@ class SoundEngine {
         GAME_OVER_OFFSETS[this.gameOverOffsetIndex % GAME_OVER_OFFSETS.length];
       this.gameOverOffsetIndex += 1;
     }
-    this.playMusic(scene, true);
+    this.playMusic(scene, !wasPlaying);
   }
 
   preloadVoice(url: string): void {
@@ -204,8 +206,9 @@ class SoundEngine {
     }
   }
 
-  private musicTarget(): number {
-    return this.muted ? 0 : MUSIC_VOLUME;
+  private musicTarget(scene: MusicScene = this.musicScene): number {
+    if (this.muted || scene === "off") return 0;
+    return scene === "game" ? MUSIC_DUCKED_VOLUME : MUSIC_VOLUME;
   }
 
   private ensureMusicElement(): HTMLAudioElement | null {
@@ -260,7 +263,8 @@ class SoundEngine {
           }
         }
       }
-      this.fadeMusicTo(this.musicTarget(), 0.05);
+      const fade = scene === "game" ? 0.8 : scene === "gameover" ? 1 : 0.05;
+      this.fadeMusicTo(this.musicTarget(scene), fade);
       void audio.play().catch(() => undefined);
     };
 

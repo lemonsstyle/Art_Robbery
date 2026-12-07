@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import type { GameView } from "@steal/shared";
 import { LootTile } from "./LootTile";
 import {
@@ -44,19 +45,20 @@ export function PendingPanel({ view, myId, now, onDogResponse }: PendingPanelPro
   if (pending.kind === "dog") {
     const tile = view.you?.loot.find((item) => item.id === pending.tileId);
     const seconds = Math.max(0, Math.ceil((pending.deadline - now) / 1000));
-    return (
+    return createPortal(
       <div className="modal-backdrop modal-backdrop--soft">
         <div className="modal dog-modal" role="dialog" aria-modal="true" aria-labelledby="dog-title">
           <div className="dog-modal__icon" aria-hidden="true">
             <DogIcon size={48} />
           </div>
-          <p className="eyebrow">看门狗</p>
-          <h2 id="dog-title">保住哪一个？</h2>
+          <p className="eyebrow">看门狗护镖</p>
+          <h2 id="dog-title">交出哪一样？</h2>
+          <p className="dog-modal__lead">对方要抢这枚圆片，你可以交出看门狗代替。</p>
           <div className="dog-choices">
             <button
               className="dog-choice dog-choice--dog"
               type="button"
-              aria-label="交出看门狗，保住圆片"
+              aria-label="交出看门狗，留下这枚圆片"
               onClick={() => {
                 sound.play("click");
                 onDogResponse(true);
@@ -65,13 +67,13 @@ export function PendingPanel({ view, myId, now, onDogResponse }: PendingPanelPro
               <span className="dog-choice__icon">
                 <DogIcon size={34} />
               </span>
-              <b>交狗</b>
-              <span>保住圆片</span>
+              <b>交出看门狗</b>
+              <span>留下这枚圆片</span>
             </button>
             <button
               className="dog-choice dog-choice--tile"
               type="button"
-              aria-label="交出圆片，保住看门狗"
+              aria-label="交出这枚圆片，留下看门狗"
               onClick={() => {
                 sound.play("click");
                 onDogResponse(false);
@@ -80,21 +82,22 @@ export function PendingPanel({ view, myId, now, onDogResponse }: PendingPanelPro
               <span className="dog-choice__icon">
                 {tile ? <LootTile tile={tile} size="sm" /> : <span>?</span>}
               </span>
-              <b>交圆片</b>
-              <span>保住看门狗</span>
+              <b>交出这枚圆片</b>
+              <span>留下看门狗</span>
             </button>
           </div>
           <p
             className="dog-modal__timer"
             aria-live="polite"
-            aria-label={`${seconds} 秒后默认交出圆片`}
-            title={`${seconds} 秒后默认交出圆片`}
+            aria-label={`${seconds} 秒后自动交出圆片`}
+            title={`${seconds} 秒后自动交出圆片`}
           >
             <ClockIcon size={12} />
-            {seconds}
+            {seconds} 秒后自动交出圆片
           </p>
         </div>
-      </div>
+      </div>,
+      document.body
     );
   }
 

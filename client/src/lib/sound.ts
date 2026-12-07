@@ -25,7 +25,8 @@ export type SoundName =
 const MUTE_KEY = "art-robbery.muted.v1";
 const MUSIC_URL = "/audio/lobby-covert-affair.mp3";
 const MUSIC_VOLUME = 0.9;
-const MUSIC_DUCKED_VOLUME = 0.35;
+const MUSIC_DUCKED_VOLUME = 0.22;
+const SFX_GAIN = 0.42;
 const GAME_OVER_OFFSETS = [0.2, 0.5, 0.78];
 
 export type MusicScene = "off" | "lobby" | "game" | "gameover";
@@ -196,7 +197,7 @@ class SoundEngine {
         if (!Ctor) return null;
         this.context = new Ctor();
         this.master = this.context.createGain();
-        this.master.gain.value = 0.13;
+        this.master.gain.value = SFX_GAIN;
         this.master.connect(this.context.destination);
       }
       if (this.context.state === "suspended") void this.context.resume();

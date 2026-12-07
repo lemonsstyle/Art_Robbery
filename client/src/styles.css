@@ -4107,21 +4107,21 @@ button:disabled {
     opacity: 0;
     transform: translate(0, 0) scale(0.82) rotate(0);
   }
-  8% {
+  6% {
     opacity: 1;
     transform: translate(0, 0) scale(1) rotate(0);
   }
-  30% {
+  18% {
     opacity: 1;
-    transform: translate(0, var(--lift-y)) scale(1.22) rotate(var(--rot));
+    transform: translate(0, var(--lift-y)) scale(1.12) rotate(var(--rot));
   }
-  48% {
+  88% {
     opacity: 1;
-    transform: translate(0, var(--lift-y)) scale(1.22) rotate(var(--rot));
+    transform: translate(var(--dx), var(--dy)) scale(0.96) rotate(0);
   }
   100% {
     opacity: 0;
-    transform: translate(var(--dx), var(--dy)) scale(0.72) rotate(0);
+    transform: translate(var(--dx), var(--dy)) scale(0.9) rotate(0);
   }
 }
 
@@ -7622,4 +7622,53 @@ button:disabled {
 .loot-empty--sm {
   width: 22px;
   height: 22px;
+}
+
+/* Keep table actions in the right rail so the middle grid never changes size. */
+.table__status .pending-bar {
+  position: static;
+  inset: auto;
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  transform: none;
+  background: var(--ink);
+  box-shadow: none;
+  animation: none;
+  gap: 6px;
+  font-size: 0;
+  pointer-events: none;
+}
+
+.table__status .event-ticker {
+  margin-top: 5px;
+}
+
+.table__status .table__notice {
+  margin-top: 4px;
+  font-size: 9px;
+  line-height: 1.3;
+}
+
+@media (max-width: 900px) {
+  .table__status {
+    position: relative;
+  }
+
+  .table__status .pending-bar,
+  .table__status .table__notice {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    left: auto;
+    z-index: 20;
+    width: max-content;
+    max-width: min(260px, calc(100vw - 24px));
+    transform: none;
+  }
+
+  .table__status .event-ticker {
+    display: none;
+  }
 }

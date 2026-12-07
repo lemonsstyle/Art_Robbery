@@ -531,6 +531,14 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                   />
                   <i />
                 </span>
+                <PendingPanel
+                  view={view}
+                  myId={myId}
+                  now={now}
+                  onDogResponse={api.dogResponse}
+                />
+                <EventTicker view={view} />
+                {view.notice && <span className="table__notice">{view.notice}</span>}
               </div>
             </div>
   
@@ -558,13 +566,6 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                 )}
               </div>
             </div>
-  
-            {(view.events.length > 0 || view.notice) && (
-              <div className="table__bottom-rail" aria-live="polite">
-                <EventTicker view={view} />
-                {view.notice && <span className="table__notice">{view.notice}</span>}
-              </div>
-            )}
             </section>
 
           {sideOpponents[1] &&
@@ -572,13 +573,6 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
         </div>
 
         <section className="you-area" aria-label="你的手牌与赃物">
-          <PendingPanel
-            view={view}
-            myId={myId}
-            now={now}
-            onDogResponse={api.dogResponse}
-          />
-
           <div
             className={[
               "hand-wrap",

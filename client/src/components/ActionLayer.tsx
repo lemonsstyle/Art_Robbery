@@ -164,7 +164,7 @@ export function FlightLayer({ view, myId }: { view: GameView; myId: string }) {
             from,
             to,
             delay: 0,
-            duration: 800,
+            duration: 950,
             lift: 34,
             rotate: -3
           });
@@ -195,7 +195,7 @@ export function FlightLayer({ view, myId }: { view: GameView; myId: string }) {
             from,
             to,
             delay: hasPlay ? 340 : 0,
-            duration: 1150,
+            duration: 1250,
             lift: 68,
             rotate: 5,
             snatch: stolen,
@@ -220,7 +220,7 @@ export function FlightLayer({ view, myId }: { view: GameView; myId: string }) {
             from,
             to,
             delay: hasPlay ? 280 : 0,
-            duration: 1050,
+            duration: 1150,
             lift: 52,
             rotate: 0
           });
@@ -241,7 +241,7 @@ export function FlightLayer({ view, myId }: { view: GameView; myId: string }) {
             from,
             to,
             delay: 0,
-            duration: 1050,
+            duration: 1150,
             lift: 52,
             rotate: 0
           });
@@ -271,7 +271,7 @@ export function FlightLayer({ view, myId }: { view: GameView; myId: string }) {
             from,
             to,
             delay: 0,
-            duration: 1050,
+            duration: 1150,
             lift: 68,
             rotate: 4,
             boss: true

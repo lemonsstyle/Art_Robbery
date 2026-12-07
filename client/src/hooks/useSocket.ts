@@ -27,8 +27,9 @@ export interface SocketApi {
   chooseSteal: (playerId: string) => void;
   chooseGreedy: (tileId: string) => void;
   dogResponse: (giveDog: boolean) => void;
+  ready: (ready: boolean) => void;
   sendChat: (messageId: string) => void;
-  rematch: () => void;
+  rematch: (force?: boolean) => void;
   leave: () => void;
 }
 
@@ -261,8 +262,9 @@ export function useSocket(): SocketApi {
     chooseSteal: (playerId) => send({ type: "chooseSteal", playerId }),
     chooseGreedy: (tileId) => send({ type: "chooseGreedy", tileId }),
     dogResponse: (giveDog) => send({ type: "dogResponse", giveDog }),
+    ready: (ready) => send({ type: "ready", ready }),
     sendChat: (messageId) => send({ type: "quickChat", messageId }),
-    rematch: () => send({ type: "rematch" }),
+    rematch: (force = false) => send({ type: "rematch", force }),
     leave
   };
 }

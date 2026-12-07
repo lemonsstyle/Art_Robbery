@@ -1,6 +1,13 @@
 import type { GameView } from "@steal/shared";
 import { LootTile } from "./LootTile";
-import { DogIcon } from "./Icons";
+import {
+  ArrowIcon,
+  CardIcon,
+  ClockIcon,
+  DogIcon,
+  GreedyIcon,
+  HandIcon
+} from "./Icons";
 import { sound } from "../lib/sound";
 
 interface PendingPanelProps {
@@ -16,12 +23,20 @@ export function PendingPanel({ view, myId, now, onDogResponse }: PendingPanelPro
 
   const actor = view.players.find((player) => player.id === pending.actorId);
   const mine = pending.actorId === myId;
+  const actorInitial = actor?.name.trim().slice(0, 1).toUpperCase() ?? "?";
+  const waitText = `等待 ${actor?.name ?? "对手"} 做选择`;
 
   if (!mine) {
     return (
-      <div className="pending-bar pending-bar--wait" role="status">
+      <div
+        className="pending-bar pending-bar--wait"
+        role="status"
+        aria-label={waitText}
+        title={waitText}
+      >
+        <span className="event-avatar">{actorInitial}</span>
+        <HandIcon size={14} />
         <span className="dot dot--live" />
-        等待 {actor?.name ?? "对手"} 做选择…
       </div>
     );
   }
@@ -36,8 +51,7 @@ export function PendingPanel({ view, myId, now, onDogResponse }: PendingPanelPro
             <DogIcon size={48} />
           </div>
           <p className="eyebrow">看门狗</p>
-          <h2 id="dog-title">有人要抢你的圆片</h2>
-          <p className="dog-modal__lead">选一个留下</p>
+          <h2 id="dog-title">保住哪一个？</h2>
           <div className="dog-choices">
             <button
               className="dog-choice dog-choice--dog"
@@ -51,7 +65,7 @@ export function PendingPanel({ view, myId, now, onDogResponse }: PendingPanelPro
               <span className="dog-choice__icon">
                 <DogIcon size={34} />
               </span>
-              <b>交出看门狗</b>
+              <b>交狗</b>
               <span>保住圆片</span>
             </button>
             <button
@@ -66,12 +80,18 @@ export function PendingPanel({ view, myId, now, onDogResponse }: PendingPanelPro
               <span className="dog-choice__icon">
                 {tile ? <LootTile tile={tile} size="sm" /> : <span>?</span>}
               </span>
-              <b>交出圆片</b>
+              <b>交圆片</b>
               <span>保住看门狗</span>
             </button>
           </div>
-          <p className="dog-modal__timer" aria-live="polite">
-            {seconds} 秒后默认交出圆片
+          <p
+            className="dog-modal__timer"
+            aria-live="polite"
+            aria-label={`${seconds} 秒后默认交出圆片`}
+            title={`${seconds} 秒后默认交出圆片`}
+          >
+            <ClockIcon size={12} />
+            {seconds}
           </p>
         </div>
       </div>
@@ -84,11 +104,33 @@ export function PendingPanel({ view, myId, now, onDogResponse }: PendingPanelPro
       : pending.kind === "steal"
         ? `中央没有数字 ${pending.value} 了，从亮起的人里挑一个。`
         : "中央的圆片随你挑一枚。";
+  const isGreedy = pending.kind === "greedy";
+  const isSteal = pending.kind === "steal";
 
   return (
-    <div className="pending-bar" role="status">
-      <span className="pending-bar__label">轮到你选择</span>
-      <span>{message}</span>
+    <div className="pending-bar" role="status" aria-label={message} title={message}>
+      <span className="pending-bar__label">
+        <HandIcon size={14} />
+      </span>
+      <span className="pending-choice">
+        <span className="pending-card">
+          {isGreedy ? (
+            <GreedyIcon size={14} />
+          ) : (
+            <>
+              <CardIcon size={14} />
+              <b>{pending.value}</b>
+            </>
+          )}
+        </span>
+        <ArrowIcon size={12} />
+        <span
+          className={`pending-target ${isSteal ? "is-hand" : "is-tile"}`}
+          aria-hidden="true"
+        >
+          {isSteal ? <HandIcon size={14} /> : <i />}
+        </span>
+      </span>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { CardBack } from "./PlayingCard";
-import { RulesIcon } from "./Icons";
+import { ClockIcon, RulesIcon, UsersIcon } from "./Icons";
 import { savedName } from "../hooks/useSocket";
 
 interface LandingProps {
@@ -59,9 +59,17 @@ export function Landing({ connected, onCreate, onJoin, onRules }: LandingProps) 
             现在，最难的是分赃。
           </p>
           <div className="landing__facts">
-            <span>2–5 人</span>
-            <span>约 20 分钟</span>
-            <span>8 岁以上</span>
+            <span>
+              <UsersIcon size={14} />
+              2–5
+            </span>
+            <span>
+              <ClockIcon size={14} />
+              20 min
+            </span>
+            <span>
+              <span className="fact-age">8+</span>
+            </span>
           </div>
         </div>
 
@@ -77,7 +85,7 @@ export function Landing({ connected, onCreate, onJoin, onRules }: LandingProps) 
           <div className="panel__heading">
             <p className="eyebrow">PRIVATE TABLE · 朋友局</p>
             <h2>进入今晚的局</h2>
-            <p className="panel__copy">开一间房，把链接发给朋友。2 到 5 个人就能开局。</p>
+            <p className="panel__copy">开房，发链接，2–5 人开局。</p>
           </div>
 
           <form

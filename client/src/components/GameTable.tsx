@@ -9,12 +9,17 @@ import { GameOver } from "./GameOver";
 import { ActionLayer } from "./ActionLayer";
 import { ActionLogModal, type LogEntry } from "./ActionLogModal";
 import { VaultStacks } from "./VaultStacks";
+import { EventTicker } from "./EventTicker";
 import {
+  ArrowIcon,
   BossIcon,
+  CardIcon,
   ChatIcon,
   CloseIcon,
+  CoinIcon,
   DogIcon,
   FeedIcon,
+  HandIcon,
   LeaveIcon,
   RaidIcon,
   RulesIcon,
@@ -53,6 +58,13 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
   const [bubbles, setBubbles] = useState<Record<string, { text: string; at: number }>>({});
   const [dealing, setDealing] = useState(true);
   const [muted, setMuted] = useState(() => sound.isMuted());
+  const [showHandGuide, setShowHandGuide] = useState(() => {
+    try {
+      return localStorage.getItem("art-robbery.hand-guide.v1") !== "done";
+    } catch {
+      return true;
+    }
+  });
   const lastSeqRef = useRef(0);
   const lastSoundSeqRef = useRef(0);
   const lastTurnRef = useRef<string | null>(null);
@@ -239,8 +251,18 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
     return set;
   }, [pending, pendingMine]);
 
+  const dismissHandGuide = () => {
+    setShowHandGuide(false);
+    try {
+      localStorage.setItem("art-robbery.hand-guide.v1", "done");
+    } catch {
+      // ignore storage failures
+    }
+  };
+
   const playSelected = () => {
     if (!selectedCardId || !myTurn) return;
+    dismissHandGuide();
     sound.play("click");
     api.playCard(selectedCardId);
     setSelectedCardId(null);
@@ -251,6 +273,7 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
       if (event.key === "Escape") setSelectedCardId(null);
       if (event.key === "Enter" && selectedCardId && myTurn) {
         event.preventDefault();
+        dismissHandGuide();
         sound.play("click");
         api.playCard(selectedCardId);
         setSelectedCardId(null);
@@ -297,17 +320,6 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
     .filter(Boolean)
     .join(" ");
 
-  const lastEvent = view.events[view.events.length - 1];
-  const eventText = lastEvent
-    ? describeEvent(
-        lastEvent,
-        view.players.map((player) => ({
-          id: player.id,
-          name: player.id === myId ? "你" : "对方"
-        }))
-      )
-    : "";
-
   const renderOpponent = (player: (typeof opponents)[number], extra = "") => (
     <PlayerSeat
       key={player.id}
@@ -334,6 +346,13 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
           : myTurn
             ? "轮到你出牌"
             : `${currentPlayer?.name ?? "对手"} 出牌中`;
+  const turnActor = pending
+    ? view.players.find((player) => player.id === pending.actorId)
+    : currentPlayer;
+  const turnInitial =
+    myTurn || pendingMine
+      ? "你"
+      : turnActor?.name.trim().slice(0, 1).toUpperCase() ?? "·";
 
   const nextRaid = view.raid < 4 ? RAID_INFO[(view.raid + 1) as 1 | 2 | 3 | 4] : null;
 
@@ -376,9 +395,10 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                 ]
                   .filter(Boolean)
                   .join(" ")}
+                title={RAID_INFO[raid as 1 | 2 | 3 | 4].name}
+                aria-label={RAID_INFO[raid as 1 | 2 | 3 | 4].name}
               >
                 <i />
-                <em>{RAID_INFO[raid as 1 | 2 | 3 | 4].name}</em>
               </span>
             ))}
           </div>
@@ -466,11 +486,24 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
               <div className="table__round">
                 <span className="table__round-index">0{view.raid}</span>
                 <div className="table__round-copy">
-                  <p className="eyebrow">RAID {view.raid} / 4</p>
-                  <h2>
-                    {raidInfo.name}
-                    <span>{raidInfo.en}</span>
-                  </h2>
+                  <h2>{raidInfo.name}</h2>
+                  <div className="raid-track" aria-label="四轮进度">
+                    {[1, 2, 3, 4].map((raid) => (
+                      <span
+                        key={raid}
+                        className={[
+                          "raid-track__dot",
+                          raid < view.raid ? "is-done" : "",
+                          raid === view.raid ? "is-active" : ""
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                        title={RAID_INFO[raid as 1 | 2 | 3 | 4].name}
+                      >
+                        <i />
+                      </span>
+                    ))}
+                  </div>
                 </div>
                 <span className="table__round-icon" aria-hidden="true">
                   <RaidIcon raid={view.raid} size={42} />
@@ -488,9 +521,15 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                     .join(" ")}
                   role="status"
                   aria-live="polite"
+                  title={turnText}
+                  aria-label={turnText}
                 >
+                  <span className="turn-pill__avatar">{turnInitial}</span>
+                  <span
+                    className={`turn-pill__glyph ${pending ? "is-choice" : "is-card"}`}
+                    aria-hidden="true"
+                  />
                   <i />
-                  {turnText}
                 </span>
               </div>
             </div>
@@ -520,9 +559,9 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
               </div>
             </div>
   
-            {(eventText || view.notice) && (
+            {(view.events.length > 0 || view.notice) && (
               <div className="table__bottom-rail" aria-live="polite">
-                {eventText && <span className="table__event">{eventText}</span>}
+                <EventTicker view={view} />
                 {view.notice && <span className="table__notice">{view.notice}</span>}
               </div>
             )}
@@ -553,8 +592,19 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
             <div className="player-console">
               <div className="player-console__head">
                 <span className="player-console__name">{myPlayer?.name ?? "你"}</span>
-                <span className="player-console__meta">
-                  本轮 {myPoints} 分 · {myAlibi} 白点
+                <span
+                  className="player-console__meta"
+                  title={`本轮 ${myPoints} 分，${myAlibi} 白点`}
+                  aria-label={`本轮 ${myPoints} 分，${myAlibi} 白点`}
+                >
+                  <span className="player-console__stat">
+                    <CoinIcon size={12} />
+                    {myPoints}
+                  </span>
+                  <span className="player-console__stat">
+                    <span className="alibi-dot" aria-hidden="true" />
+                    {myAlibi}
+                  </span>
                 </span>
                 {myCurrentBoss && (
                   <span className="holder-seal holder-seal--boss" title="持有老板">
@@ -583,15 +633,23 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                 </button>
                 <div className="hand-meta hand-meta--inline">
                   {myTurn && (
-                    <span className="self-turn">
+                    <span
+                      className="self-turn"
+                      title="轮到你出牌"
+                      aria-label="轮到你出牌"
+                    >
                       <i />
-                      轮到你出牌
+                      <CardIcon size={12} />
                     </span>
                   )}
                   {pendingMine && (
-                    <span className="self-turn self-turn--choice">
+                    <span
+                      className="self-turn self-turn--choice"
+                      title="轮到你选择"
+                      aria-label="轮到你选择"
+                    >
                       <i />
-                      轮到你选择
+                      <HandIcon size={12} />
                     </span>
                   )}
                   {selectedCard && (
@@ -606,15 +664,19 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                       打出这张牌
                     </button>
                   )}
-                  {!myTurn && !pending && view.phase === "PLAYING" && (
-                    <span className="hand-meta__wait">等对手出牌</span>
-                  )}
+
                 </div>
               </div>
               <div className="player-console__body">
                 <div className="player-console__loot" data-loot={myId}>
                   {myLoot.length === 0 ? (
-                    <span className="player-console__empty">还没有赃物</span>
+                    <span
+                      className="player-console__empty"
+                      title="还没有赃物"
+                      aria-label="还没有赃物"
+                    >
+                      <span className="loot-empty" aria-hidden="true" />
+                    </span>
                   ) : (
                     myLoot.map((tile) => (
                       <LootTile key={tile.id} tile={tile} size="sm" />
@@ -643,6 +705,7 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                       onDoubleClick={
                         myTurn
                           ? () => {
+                              dismissHandGuide();
                               sound.play("click");
                               api.playCard(card.id);
                             }
@@ -693,13 +756,24 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
               </div>
             )}
 
-            <p className="hand-hint">
-              {myTurn
-                ? "点一张牌选中，再点“打出”；也可以双击直接打出。按 Enter 确认，Esc 取消。"
-                : pendingMine
-                  ? "先完成上面的选择，才能继续。"
-                  : "牌桌上的圆片和分数都是公开的，手牌只有你自己能看到。"}
-            </p>
+            {showHandGuide && myTurn && (
+              <div
+                className="hand-guide"
+                role="status"
+                aria-label="点一张牌选中，再点打出；也可以双击直接打出"
+                title="点一张牌选中，再点打出；也可以双击直接打出"
+              >
+                <span className="hand-guide__step">
+                  <CardIcon size={14} />
+                  <em>点牌</em>
+                </span>
+                <ArrowIcon size={12} />
+                <span className="hand-guide__step">
+                  <HandIcon size={14} />
+                  <em>点打出</em>
+                </span>
+              </div>
+            )}
           </div>
         </section>
       </main>
@@ -726,7 +800,13 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
       )}
 
       {view.phase === "GAME_END" && (
-        <GameOver view={view} myId={myId} onRematch={api.rematch} onLeave={api.leave} />
+        <GameOver
+          view={view}
+          myId={myId}
+          onRematch={api.rematch}
+          onReady={api.ready}
+          onLeave={api.leave}
+        />
       )}
 
       <ActionLogModal

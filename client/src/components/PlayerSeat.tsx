@@ -1,6 +1,6 @@
 import type { PublicPlayer, Raid } from "@steal/shared";
 import { LootTile } from "./LootTile";
-import { BossIcon, DogIcon } from "./Icons";
+import { BossIcon, CoinIcon, DogIcon } from "./Icons";
 import { VaultStacks } from "./VaultStacks";
 
 interface PlayerSeatProps {
@@ -70,8 +70,19 @@ export function PlayerSeat({
             {isYou && <em>你</em>}
             {player.isHost && <span className="seat__host">房主</span>}
           </span>
-          <span className="seat__meta">
-            本轮 {activePoints} 分 · {activeAlibi} 白点
+          <span
+            className="seat__meta"
+            title={`本轮 ${activePoints} 分，${activeAlibi} 白点`}
+            aria-label={`本轮 ${activePoints} 分，${activeAlibi} 白点`}
+          >
+            <span className="seat__stat">
+              <CoinIcon size={11} />
+              {activePoints}
+            </span>
+            <span className="seat__stat">
+              <span className="alibi-dot" aria-hidden="true" />
+              {activeAlibi}
+            </span>
           </span>
         </div>
       </div>
@@ -95,7 +106,9 @@ export function PlayerSeat({
 
       <div className="seat__loot">
         {activeLoot.length === 0 ? (
-          <span className="seat__empty">还没有赃物</span>
+          <span className="seat__empty" title="还没有赃物" aria-label="还没有赃物">
+            <span className="loot-empty loot-empty--sm" aria-hidden="true" />
+          </span>
         ) : (
           activeLoot.map((tile) => (
             <LootTile key={tile.id} tile={tile} size="sm" />

@@ -41,6 +41,7 @@ export interface PublicPlayer {
   seat: number;
   connected: boolean;
   isHost: boolean;
+  ready?: boolean;
   handCount: number;
   loot: LootTile[];
 }

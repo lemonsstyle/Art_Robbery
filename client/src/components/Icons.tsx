@@ -243,3 +243,65 @@ export function UsersIcon({ size = 20, className, strokeWidth = 2 }: IconProps) 
     </svg>
   );
 }
+
+export function CardIcon({ size = 20, className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg {...base(size, strokeWidth)} className={className}>
+      <rect x="12" y="8" width="24" height="32" rx="3" />
+      <path d="M18 16h6M18 22h12" />
+    </svg>
+  );
+}
+
+export function CoinIcon({ size = 20, className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg {...base(size, strokeWidth)} className={className}>
+      <circle cx="24" cy="24" r="14" />
+      <circle cx="24" cy="24" r="7" />
+    </svg>
+  );
+}
+
+export function LockIcon({ size = 20, className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg {...base(size, strokeWidth)} className={className}>
+      <rect x="11" y="22" width="26" height="18" rx="3" />
+      <path d="M16 22v-5a8 8 0 0 1 16 0v5" />
+      <path d="M24 29v4" />
+    </svg>
+  );
+}
+
+export function ClockIcon({ size = 20, className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg {...base(size, strokeWidth)} className={className}>
+      <circle cx="24" cy="24" r="15" />
+      <path d="M24 14v10l7 4" />
+    </svg>
+  );
+}
+
+export function ArrowIcon({ size = 20, className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg {...base(size, strokeWidth)} className={className}>
+      <path d="M9 24h28M28 15l9 9-9 9" />
+    </svg>
+  );
+}
+
+export function FlagIcon({ size = 20, className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg {...base(size, strokeWidth)} className={className}>
+      <path d="M13 42V8" />
+      <path d="M13 10h23l-5 8 5 8H13z" />
+    </svg>
+  );
+}
+
+export function HandIcon({ size = 20, className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg {...base(size, strokeWidth)} className={className}>
+      <path d="M18 39V22l-4-3a3 3 0 0 1 4-4l4 4V12a3 3 0 0 1 6 0v8-2a3 3 0 0 1 6 0v4-2a3 3 0 0 1 5 3v8c0 6-4 10-10 10z" />
+    </svg>
+  );
+}

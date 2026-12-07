@@ -232,6 +232,7 @@ export function startServer(
   const detach = (room: Room, player: RoomPlayer): void => {
     player.connected = false;
     player.socket = null;
+    player.ready = false;
     player.lastSeen = Date.now();
     lastChatAt.delete(player.id);
     room.updatedAt = Date.now();
@@ -441,6 +442,14 @@ export function startServer(
             settle(room);
             return;
           }
+          case "ready": {
+            const { room, player, game } = requireSession(session);
+            if (game.phase !== "GAME_END") throw new Error("现在不是准备阶段");
+            player.ready = readBoolean(message, "ready");
+            room.updatedAt = Date.now();
+            settle(room);
+            return;
+          }
           case "rematch": {
             if (!session) throw new Error("先创建或加入房间");
             const room = store.requireRoom(session.code);
@@ -448,15 +457,43 @@ export function startServer(
             if (!room.game || room.game.phase !== "GAME_END") throw new Error("这一局还没结束");
             const connected = room.players.filter((player) => player.connected);
             if (connected.length < 2) throw new Error("至少需要 2 名在线玩家");
-            connected.forEach((player, index) => {
+            const ready = connected.filter(
+              (player) => player.id === room.hostId || player.ready
+            );
+            if (ready.length < 2) throw new Error("至少需要 2 名玩家准备");
+            const force = readBoolean(message, "force");
+            if (ready.length < connected.length && !force) {
+              throw new Error(`还有 ${connected.length - ready.length} 人未准备`);
+            }
+            if (ready.length < connected.length) {
+              for (const player of connected) {
+                if (ready.includes(player)) continue;
+                const socket = player.socket;
+                if (socket) {
+                  send(socket, {
+                    type: "error",
+                    message: "房主已开始下一局，你未准备，已回到首页"
+                  });
+                  send(socket, { type: "left" });
+                  sessions.delete(socket);
+                  socket.close(1008, "not ready");
+                }
+                lastChatAt.delete(player.id);
+                player.socket = null;
+                player.connected = false;
+              }
+            }
+            room.players = ready;
+            room.players.forEach((player, index) => {
               player.seat = index;
+              player.ready = false;
             });
-            room.players = connected;
             const seats = store.seatsFor(room);
             room.game = new Game(room.code, seats, { hostId: room.hostId });
             room.gameEndedAt = null;
             room.lastProgressSeq = 0;
             room.lastProgressAt = Date.now();
+            room.updatedAt = Date.now();
             settle(room);
             return;
           }

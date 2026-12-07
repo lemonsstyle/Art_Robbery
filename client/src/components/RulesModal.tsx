@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { Card, LootTile as LootTileType } from "@steal/shared";
 import { PlayingCard } from "./PlayingCard";
 import { LootTile } from "./LootTile";
-import { CloseIcon } from "./Icons";
+import { ArrowIcon, BossIcon, CardIcon, CloseIcon, RaidIcon } from "./Icons";
 
 interface RulesModalProps {
   open: boolean;
@@ -69,19 +69,28 @@ export function RulesModal({ open, onClose }: RulesModalProps) {
         <div className="rules-body">
           <section>
             <h3><span>01</span> 目标</h3>
-            <p>
-              你们刚洗劫了美术馆。四轮之后，战利品分数最高的人赢；但白点（不在场证明）最少的人会被警察抓走，直接出局。
-            </p>
+            <p>四轮后总分最高者胜；白点最少者出局。</p>
           </section>
 
           <section>
             <h3><span>02</span> 一个回合</h3>
-            <ol className="rules-steps">
-              <li>从手里打出 1 张牌，放到中央弃牌堆。</li>
-              <li>按牌面效果，从中央或别人面前拿走 1 枚圆片。</li>
-              <li>从牌堆补 1 张，手牌回到 5 张。</li>
-            </ol>
-            <p className="rules-note">如果打出的牌没有可拿的圆片，就什么也不发生，仍然补牌。</p>
+            <div className="rules-flow" aria-label="出牌、拿圆片、补牌">
+              <span className="rules-flow__step">
+                <CardIcon size={16} />
+                <em>出牌</em>
+              </span>
+              <ArrowIcon size={12} />
+              <span className="rules-flow__step">
+                <span className="rules-tile-dot" />
+                <em>拿片</em>
+              </span>
+              <ArrowIcon size={12} />
+              <span className="rules-flow__step">
+                <CardIcon size={16} />
+                <em>补牌</em>
+              </span>
+            </div>
+            <p className="rules-note">没有可拿的圆片：跳过，仍补牌。</p>
           </section>
 
           <section>
@@ -117,20 +126,42 @@ export function RulesModal({ open, onClose }: RulesModalProps) {
                 <LootTile key={tile.id} tile={tile} size="md" />
               ))}
             </div>
-            <p>
-              每轮 9 枚：数字 0–5（其中 3 有三枚）加一枚老板。老板值 5 分，但轮末没有同轮 4 或 5 就会飞走。
-              圆片上的每个白点都是不在场证明，终局先比白点，再比分数。
-            </p>
+            <ul className="rules-chips">
+              <li>
+                <span className="rules-tile-dot" />
+                数字 0–5（3 有三枚）
+              </li>
+              <li>
+                <BossIcon size={14} />
+                老板 5 分 + 本轮 4/5 → 保留
+              </li>
+              <li>
+                <span className="alibi-dot" />
+                白点 = 终局先比
+              </li>
+            </ul>
           </section>
 
           <section>
             <h3><span>05</span> 轮次与终局</h3>
-            <p>
-              中央最后一枚圆片被拿走时，本轮立即结束：检查老板、把圆片扣放，再开下一轮。手牌保留，牌堆不洗，持狗者下一轮先手。
-            </p>
-            <p>
-              四轮后：3–5 人局白点最少者出局（并列则一起出局）；2 人局改为扣 10 分。然后比较战利品总分，平分比白点。
-            </p>
+            <div className="rules-raid-track" aria-label="共四轮">
+              {[1, 2, 3, 4].map((raid) => (
+                <span key={raid}>
+                  <RaidIcon raid={raid as 1 | 2 | 3 | 4} size={16} />
+                </span>
+              ))}
+            </div>
+            <ul className="rules-chips">
+              <li>
+                <span className="alibi-dot" />
+                白点最少 → 出局
+              </li>
+              <li>
+                <span className="rules-tile-dot" />
+                其余 → 总分最高胜
+              </li>
+            </ul>
+            <p className="rules-note">中央清空即换轮；手牌保留，持狗者先手。</p>
           </section>
         </div>
       </div>

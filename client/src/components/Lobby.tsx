@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { MAX_PLAYERS, type GameView } from "@steal/shared";
 import {
+  ArrowIcon,
   CheckIcon,
   CopyIcon,
+  FlagIcon,
   LeaveIcon,
   LinkIcon,
   RulesIcon,
   SoundOffIcon,
-  SoundOnIcon
+  SoundOnIcon,
+  UsersIcon
 } from "./Icons";
 import { copyText } from "../lib/clipboard";
 import { sound } from "../lib/sound";
@@ -26,7 +29,6 @@ export function Lobby({ view, myId, onStart, onLeave, onRules }: LobbyProps) {
   const [manualText, setManualText] = useState<string | null>(null);
   const [muted, setMuted] = useState(() => sound.isMuted());
   const manualRef = useRef<HTMLInputElement>(null);
-  const me = view.players.find((player) => player.id === myId);
   const isHost = view.hostId === myId;
   const connectedCount = view.players.filter((player) => player.connected).length;
   const invite = `${location.origin}/?room=${view.code}`;
@@ -96,9 +98,7 @@ export function Lobby({ view, myId, onStart, onLeave, onRules }: LobbyProps) {
             <br />
             到齐。
           </h1>
-          <p className="lobby__copy">
-            把房间码或邀请链接发给他们。人齐之后，由房主开始分赃。
-          </p>
+          <p className="lobby__copy">发链接，等人齐，开局。</p>
 
           <div className="invite">
             <span className="invite__code" aria-label={`房间码 ${view.code}`}>
@@ -141,19 +141,21 @@ export function Lobby({ view, myId, onStart, onLeave, onRules }: LobbyProps) {
             )}
           </div>
 
-          <div className="lobby__steps">
-            <div>
-              <span>01</span>
-              <p>等 2–5 人就位</p>
-            </div>
-            <div>
-              <span>02</span>
-              <p>房主开始牌局</p>
-            </div>
-            <div>
-              <span>03</span>
-              <p>四轮之后，分最高者胜</p>
-            </div>
+          <div className="lobby-flow" aria-label="发链接、等人齐、开局">
+            <span className="lobby-flow__step">
+              <LinkIcon size={16} />
+              <em>发链接</em>
+            </span>
+            <ArrowIcon size={12} />
+            <span className="lobby-flow__step">
+              <UsersIcon size={16} />
+              <em>2–5 人</em>
+            </span>
+            <ArrowIcon size={12} />
+            <span className="lobby-flow__step">
+              <FlagIcon size={16} />
+              <em>开局</em>
+            </span>
           </div>
         </section>
 
@@ -213,9 +215,7 @@ export function Lobby({ view, myId, onStart, onLeave, onRules }: LobbyProps) {
                 >
                   {connectedCount < 2 ? "至少需要 2 人" : "开始分赃"}
                 </button>
-                <p className="lobby__hint">
-                  {me?.name}，你是房主。开始后手牌会立刻发到每个人手里。
-                </p>
+                <p className="lobby__hint">房主开局 · 立即发牌</p>
               </>
             ) : (
               <>
@@ -223,7 +223,7 @@ export function Lobby({ view, myId, onStart, onLeave, onRules }: LobbyProps) {
                   <span className="dot dot--live" />
                   等待房主开始…
                 </div>
-                <p className="lobby__hint">可以先点右上角的规则，熟悉一下四轮流程。</p>
+                <p className="lobby__hint">可先看规则</p>
               </>
             )}
           </div>

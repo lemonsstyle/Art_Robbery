@@ -15,6 +15,7 @@ export interface RoomPlayer {
   seat: number;
   socket: WebSocket | null;
   connected: boolean;
+  ready: boolean;
   lastSeen: number;
 }
 
@@ -169,7 +170,8 @@ export class RoomStore {
       return {
         ...player,
         connected: live?.connected ?? false,
-        isHost: player.id === room.hostId
+        isHost: player.id === room.hostId,
+        ready: player.id === room.hostId || (live?.ready ?? false)
       };
     });
     if (room.game) {
@@ -238,6 +240,7 @@ export class RoomStore {
           seat: player.seat,
           connected: player.connected,
           isHost: player.id === room.hostId,
+          ready: player.id === room.hostId,
           handCount: 0,
           loot: []
         })),
@@ -267,6 +270,7 @@ export class RoomStore {
       seat,
       socket: null,
       connected: true,
+      ready: false,
       lastSeen: Date.now()
     };
   }

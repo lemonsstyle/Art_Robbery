@@ -63,22 +63,13 @@ export function PlayingCard({
 
   const content = special ? (
     <>
-      <span className="card__frame" aria-hidden="true" />
-      {card.type === "boss" && (
-        <span className="card__boss-value" aria-hidden="true">
-          5
-        </span>
-      )}
       <span className="card__special-icon">{special.icon}</span>
       <span className="card__special-label">{special.label}</span>
     </>
   ) : (
-    <>
-      <span className="card__frame" aria-hidden="true" />
-      <span className="card__number" aria-hidden="true">
-        {value}
-      </span>
-    </>
+    <span className="card__number" aria-hidden="true">
+      {value}
+    </span>
   );
 
   const label = card.type === "boss" ? "老板牌，价值 5 分" : cardLabel(card);

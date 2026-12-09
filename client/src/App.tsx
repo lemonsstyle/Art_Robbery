@@ -86,6 +86,7 @@ export default function App() {
         <Lobby
           view={view}
           myId={session.playerId}
+          connected={api.connected}
           onStart={() => {
             sound.play("click");
             api.start();

@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { RAID_INFO, type GameView, type Raid } from "@steal/shared";
 import { BossIcon, CoinIcon, CrownIcon } from "./Icons";
+import { ScoreChart } from "./ScoreChart";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 import { sound } from "../lib/sound";
 
 interface GameOverProps {
   view: GameView;
   myId: string;
+  connected: boolean;
   onRematch: (force?: boolean) => void;
   onReady: (ready: boolean) => void;
   onLeave: () => void;
@@ -35,8 +38,11 @@ function Score({ value }: { value: number }) {
   return <span className="score-number">{shown}</span>;
 }
 
-export function GameOver({ view, myId, onRematch, onReady, onLeave }: GameOverProps) {
+export function GameOver({ view, myId, connected, onRematch, onReady, onLeave }: GameOverProps) {
   const result = view.result;
+  const dialogRef = useDialogFocus<HTMLDivElement>(Boolean(result), {
+    initialFocus: "container"
+  });
 
   useEffect(() => {
     if (!result) return;
@@ -97,7 +103,14 @@ export function GameOver({ view, myId, onRematch, onReady, onLeave }: GameOverPr
 
   return (
     <div className="modal-backdrop modal-backdrop--solid">
-      <div className="modal gameover" role="dialog" aria-modal="true" aria-labelledby="over-title">
+      <div
+        className="modal gameover"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="over-title"
+        tabIndex={-1}
+        ref={dialogRef}
+      >
         <header className="gameover__head">
           <div className="gameover__crown" aria-hidden="true">
             <CrownIcon size={44} />
@@ -186,28 +199,37 @@ export function GameOver({ view, myId, onRematch, onReady, onLeave }: GameOverPr
           </>
         )}
 
+        {!connected && (
+          <p className="gameover__offline" role="status">
+            连接断开，正在重连…恢复后才能准备或开始下一局。
+          </p>
+        )}
+
         <div className="gameover__actions">
           {isHost ? (
             <>
               <button
                 className="btn btn--primary"
                 type="button"
-                disabled={!canStart}
+                disabled={!canStart || !connected}
                 onClick={() => {
                   sound.play("click");
                   onRematch();
                 }}
               >
-                {canStart
-                  ? "开始下一局"
-                  : connectedCount < 2
-                    ? "至少需要 2 人"
-                    : `等待准备 ${readyCount}/${connectedCount}`}
+                {!connected
+                  ? "正在重连…"
+                  : canStart
+                    ? "开始下一局"
+                    : connectedCount < 2
+                      ? "至少需要 2 人"
+                      : `等待准备 ${readyCount}/${connectedCount}`}
               </button>
               {!canStart && canForce && (
                 <button
                   className="btn btn--ghost"
                   type="button"
+                  disabled={!connected}
                   onClick={() => {
                     sound.play("click");
                     onRematch(true);
@@ -222,6 +244,7 @@ export function GameOver({ view, myId, onRematch, onReady, onLeave }: GameOverPr
               <button
                 className={`btn ${meReady ? "btn--primary" : "btn--ghost"}`}
                 type="button"
+                disabled={!connected}
                 onClick={() => {
                   sound.play("click");
                   onReady(!meReady);
@@ -246,6 +269,12 @@ export function GameOver({ view, myId, onRematch, onReady, onLeave }: GameOverPr
             回到首页
           </button>
         </div>
+
+        <ScoreChart
+          players={result.players}
+          myId={myId}
+          winnerIds={result.winnerIds}
+        />
 
         <p className="gameover__section-label">
           {podium.length > 0 ? "计分明细" : "最终排名"}

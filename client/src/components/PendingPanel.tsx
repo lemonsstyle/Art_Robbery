@@ -9,17 +9,26 @@ import {
   GreedyIcon,
   HandIcon
 } from "./Icons";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 import { sound } from "../lib/sound";
 
 interface PendingPanelProps {
   view: GameView;
   myId: string;
   now: number;
+  connected: boolean;
   onDogResponse: (giveDog: boolean) => void;
 }
 
-export function PendingPanel({ view, myId, now, onDogResponse }: PendingPanelProps) {
+export function PendingPanel({ view, myId, now, connected, onDogResponse }: PendingPanelProps) {
   const pending = view.pending;
+  const dogDecision = Boolean(
+    pending && pending.kind === "dog" && pending.actorId === myId
+  );
+  const dialogRef = useDialogFocus<HTMLDivElement>(dogDecision, {
+    initialFocus: "container"
+  });
+
   if (!pending) return null;
 
   const actor = view.players.find((player) => player.id === pending.actorId);
@@ -44,22 +53,41 @@ export function PendingPanel({ view, myId, now, onDogResponse }: PendingPanelPro
 
   if (pending.kind === "dog") {
     const tile = view.you?.loot.find((item) => item.id === pending.tileId);
+    const thief = view.players.find((player) => player.id === pending.thiefId);
     const seconds = Math.max(0, Math.ceil((pending.deadline - now) / 1000));
+    const announce =
+      seconds === 5
+        ? "还有 5 秒，将自动交出圆片"
+        : seconds === 0
+          ? "时间到，已自动交出圆片"
+          : "";
     return createPortal(
       <div className="modal-backdrop modal-backdrop--soft">
-        <div className="modal dog-modal" role="dialog" aria-modal="true" aria-labelledby="dog-title">
+        <div
+          className="modal dog-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dog-title"
+          aria-describedby="dog-lead"
+          tabIndex={-1}
+          ref={dialogRef}
+        >
           <div className="dog-modal__icon" aria-hidden="true">
             <DogIcon size={48} />
           </div>
           <p className="eyebrow">看门狗护镖</p>
           <h2 id="dog-title">交出哪一样？</h2>
-          <p className="dog-modal__lead">对方要抢这枚圆片，你可以交出看门狗代替。</p>
+          <p className="dog-modal__lead" id="dog-lead">
+            {thief?.name ?? "对手"}想抢这枚圆片，你可以交出看门狗代替。
+          </p>
           <div className="dog-choices">
             <button
               className="dog-choice dog-choice--dog"
               type="button"
               aria-label="交出看门狗，留下这枚圆片"
+              disabled={!connected}
               onClick={() => {
+                if (!connected) return;
                 sound.play("click");
                 onDogResponse(true);
               }}
@@ -74,7 +102,9 @@ export function PendingPanel({ view, myId, now, onDogResponse }: PendingPanelPro
               className="dog-choice dog-choice--tile"
               type="button"
               aria-label="交出这枚圆片，留下看门狗"
+              disabled={!connected}
               onClick={() => {
+                if (!connected) return;
                 sound.play("click");
                 onDogResponse(false);
               }}
@@ -86,15 +116,22 @@ export function PendingPanel({ view, myId, now, onDogResponse }: PendingPanelPro
               <span>留下看门狗</span>
             </button>
           </div>
+          {!connected && (
+            <p className="dog-modal__offline" role="status">
+              连接断开，正在重连；超时将自动交出圆片。
+            </p>
+          )}
           <p
             className="dog-modal__timer"
-            aria-live="polite"
-            aria-label={`${seconds} 秒后自动交出圆片`}
+            aria-hidden="true"
             title={`${seconds} 秒后自动交出圆片`}
           >
             <ClockIcon size={12} />
             {seconds} 秒后自动交出圆片
           </p>
+          <span className="sr-only" aria-live="polite">
+            {announce}
+          </span>
         </div>
       </div>,
       document.body

@@ -296,13 +296,12 @@ export class Game {
       return;
     }
     const options = this.stealOptions(player.id, value);
-    const total = options.reduce((count, option) => count + option.count, 0);
-    if (total === 1) {
+    if (options.length === 1) {
       const option = options[0];
       this.stealNumberTile(player, option.playerId, value, card);
       return;
     }
-    if (total > 1) {
+    if (options.length > 1) {
       this.pending = {
         kind: "steal",
         actorId: player.id,

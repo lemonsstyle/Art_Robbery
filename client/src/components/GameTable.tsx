@@ -8,6 +8,7 @@ import { PendingPanel } from "./PendingPanel";
 import { GameOver } from "./GameOver";
 import { ActionLayer } from "./ActionLayer";
 import { ActionLogModal, type LogEntry } from "./ActionLogModal";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { VaultStacks } from "./VaultStacks";
 import { EventTicker } from "./EventTicker";
 import {
@@ -53,6 +54,7 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [logOpen, setLogOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [chatOpen, setChatOpen] = useState(false);
   const [bubbles, setBubbles] = useState<Record<string, { text: string; at: number }>>({});
@@ -68,6 +70,8 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
   const lastSeqRef = useRef(0);
   const lastSoundSeqRef = useRef(0);
   const lastTurnRef = useRef<string | null>(null);
+  const chatTriggerRef = useRef<HTMLButtonElement>(null);
+  const quickChatRef = useRef<HTMLDivElement>(null);
   const bubbleTimers = useRef(new Map<string, number>());
   const lastTickSecondRef = useRef<number | null>(null);
   const wasConnectedRef = useRef(connected);
@@ -235,6 +239,24 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
     []
   );
 
+  useEffect(() => {
+    if (!chatOpen) return;
+    const frame = window.requestAnimationFrame(() => {
+      quickChatRef.current?.querySelector<HTMLButtonElement>(".quick-chat__item:not(:disabled)")?.focus();
+    });
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (quickChatRef.current?.contains(target) || chatTriggerRef.current?.contains(target)) return;
+      setChatOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [chatOpen]);
+
   const eligibleMiddle = useMemo(() => {
     const set = new Set<string>();
     if (pending && pendingMine && (pending.kind === "middle" || pending.kind === "greedy")) {
@@ -261,7 +283,7 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
   };
 
   const playSelected = () => {
-    if (!selectedCardId || !myTurn) return;
+    if (!selectedCardId || !myTurn || !connected) return;
     dismissHandGuide();
     sound.play("click");
     api.playCard(selectedCardId);
@@ -270,28 +292,39 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSelectedCardId(null);
-      if (event.key === "Enter" && selectedCardId && myTurn) {
-        event.preventDefault();
-        dismissHandGuide();
-        sound.play("click");
-        api.playCard(selectedCardId);
-        setSelectedCardId(null);
+      if (event.key === "Escape") {
+        if (chatOpen) {
+          setChatOpen(false);
+          chatTriggerRef.current?.focus();
+        } else {
+          setSelectedCardId(null);
+        }
+        return;
       }
+      if (event.key !== "Enter" || !selectedCardId || !myTurn || !connected) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.closest("button, input, textarea, select, [role='dialog'], [contenteditable='true']")) {
+        return;
+      }
+      event.preventDefault();
+      dismissHandGuide();
+      sound.play("click");
+      api.playCard(selectedCardId);
+      setSelectedCardId(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [api, myTurn, selectedCardId]);
+  }, [api, chatOpen, connected, myTurn, selectedCardId]);
 
   const onMiddleTile = (tileId: string) => {
-    if (!pending || !pendingMine) return;
+    if (!connected || !pending || !pendingMine) return;
     sound.play("select");
     if (pending.kind === "middle") api.chooseTile(tileId);
     if (pending.kind === "greedy") api.chooseGreedy(tileId);
   };
 
   const onStealTarget = (playerId: string) => {
-    if (!pending || !pendingMine || pending.kind !== "steal") return;
+    if (!connected || !pending || !pendingMine || pending.kind !== "steal") return;
     sound.play("select");
     api.chooseSteal(playerId);
   };
@@ -328,7 +361,7 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
       isCurrent={view.currentPlayerId === player.id}
       hasDog={view.dogHolderId === player.id}
       chatText={bubbles[player.id]?.text}
-      stealable={stealTargets.has(player.id)}
+      stealable={connected && stealTargets.has(player.id)}
       onSteal={() => onStealTarget(player.id)}
       className={extra}
     />
@@ -353,6 +386,20 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
     myTurn || pendingMine
       ? "你"
       : turnActor?.name.trim().slice(0, 1).toUpperCase() ?? "·";
+  const turnName = turnActor?.name.trim() || "对手";
+  const turnShort = !connected
+    ? "连接断开"
+    : view.phase === "RAID_END"
+      ? "本轮结束"
+      : view.phase === "GAME_END"
+        ? "牌局结束"
+        : pending
+          ? pendingMine
+            ? "你来选择"
+            : `等待${turnName}选择`
+          : myTurn
+            ? "你的回合"
+            : `${turnName}出牌中`;
 
   const nextRaid = view.raid < 4 ? RAID_INFO[(view.raid + 1) as 1 | 2 | 3 | 4] : null;
 
@@ -382,28 +429,6 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
           <span className="topbar__title">神偷大盗</span>
         </div>
 
-        <div className="topbar__center">
-          <span className="room-chip">房间 {view.code}</span>
-          <div className="raid-progress" aria-label={`第 ${view.raid} 轮，共 4 轮`}>
-            {[1, 2, 3, 4].map((raid) => (
-              <span
-                key={raid}
-                className={[
-                  "raid-progress__seg",
-                  raid < view.raid ? "is-done" : "",
-                  raid === view.raid ? "is-active" : ""
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                title={RAID_INFO[raid as 1 | 2 | 3 | 4].name}
-                aria-label={RAID_INFO[raid as 1 | 2 | 3 | 4].name}
-              >
-                <i />
-              </span>
-            ))}
-          </div>
-        </div>
-
         <div className="topbar__actions">
           <span className={connected ? "conn conn--live" : "conn"} title={connected ? "已连接" : "重连中"}>
             <i />
@@ -417,8 +442,8 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
               const next = sound.toggle();
               setMuted(next);
             }}
-            aria-label={muted ? "开启音效" : "关闭音效"}
-            title={muted ? "开启音效" : "关闭音效"}
+            aria-label={muted ? "开启音效和音乐" : "关闭音效和音乐"}
+            title={muted ? "开启音效和音乐" : "关闭音效和音乐"}
           >
             {muted ? <SoundOffIcon size={20} /> : <SoundOnIcon size={20} />}
           </button>
@@ -451,7 +476,7 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
             type="button"
             onClick={() => {
               sound.play("click");
-              api.leave();
+              setLeaveOpen(true);
             }}
             aria-label="离开牌桌"
             title="离开牌桌"
@@ -460,6 +485,13 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
           </button>
         </div>
       </header>
+
+      {!connected && (
+        <div className="conn-banner" role="status">
+          <span className="conn-banner__dot" aria-hidden="true" />
+          <span>连接断开，正在重连…你的回合会自动出牌</span>
+        </div>
+      )}
 
       <main className="game__board">
         <section
@@ -521,20 +553,18 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                     .join(" ")}
                   role="status"
                   aria-live="polite"
-                  title={turnText}
-                  aria-label={turnText}
+                  title={connected ? turnText : "连接断开，正在重连"}
+                  aria-label={connected ? turnText : "连接断开，正在重连"}
                 >
                   <span className="turn-pill__avatar">{turnInitial}</span>
-                  <span
-                    className={`turn-pill__glyph ${pending ? "is-choice" : "is-card"}`}
-                    aria-hidden="true"
-                  />
+                  <span className="turn-pill__text">{turnShort}</span>
                   <i />
                 </span>
                 <PendingPanel
                   view={view}
                   myId={myId}
                   now={now}
+                  connected={connected}
                   onDogResponse={api.dogResponse}
                 />
                 <EventTicker view={view} />
@@ -550,7 +580,7 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                       key={key}
                       tile={tile}
                       eligible={eligibleMiddle.has(tile.id)}
-                      disabled={!eligibleMiddle.has(tile.id)}
+                      disabled={!connected || !eligibleMiddle.has(tile.id)}
                       onClick={
                         eligibleMiddle.has(tile.id) ? () => onMiddleTile(tile.id) : undefined
                       }
@@ -578,7 +608,8 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
               "hand-wrap",
               view.currentPlayerId === myId ? "is-current" : "",
               myCurrentBoss ? "is-boss-holder" : "",
-              view.dogHolderId === myId ? "is-dog-holder" : ""
+              view.dogHolderId === myId ? "is-dog-holder" : "",
+              !connected ? "is-offline" : ""
             ]
               .filter(Boolean)
               .join(" ")}
@@ -586,24 +617,14 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
             <div className="player-console">
               <div className="player-console__head">
                 <span className="player-console__name">{myPlayer?.name ?? "你"}</span>
-                <span
-                  className="player-console__meta"
-                  title={`本轮 ${myPoints} 分，${myAlibi} 白点`}
-                  aria-label={`本轮 ${myPoints} 分，${myAlibi} 白点`}
-                >
-                  <span className="player-console__stat">
-                    <CoinIcon size={12} />
-                    {myPoints}
-                  </span>
-                  <span className="player-console__stat">
-                    <span className="alibi-dot" aria-hidden="true" />
-                    {myAlibi}
-                  </span>
-                </span>
                 {myCurrentBoss && (
-                  <span className="holder-seal holder-seal--boss" title="持有老板">
+                  <span
+                    className="holder-seal holder-seal--boss"
+                    title="持有老板：本轮结束需同时持有 4 或 5 才能留下"
+                  >
                     <BossIcon size={18} />
                     <b>老板</b>
+                    <em>需本轮 4/5</em>
                   </span>
                 )}
                 {view.dogHolderId === myId && (
@@ -615,12 +636,14 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                 <button
                   className="chat-trigger"
                   type="button"
+                  ref={chatTriggerRef}
                   onClick={() => {
                     sound.play("click");
                     setChatOpen((open) => !open);
                   }}
                   aria-label="快捷语"
                   aria-expanded={chatOpen}
+                  aria-controls="quick-chat"
                 >
                   <ChatIcon size={18} />
                   <span>快捷语</span>
@@ -653,6 +676,7 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                     <button
                       className="btn btn--primary btn--compact"
                       type="button"
+                      disabled={!connected}
                       onClick={playSelected}
                     >
                       打出这张牌
@@ -660,6 +684,20 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                   )}
 
                 </div>
+                <span
+                  className="player-console__meta"
+                  title={`本轮 ${myPoints} 分，${myAlibi} 白点`}
+                  aria-label={`本轮 ${myPoints} 分，${myAlibi} 白点`}
+                >
+                  <span className="player-console__stat">
+                    <CoinIcon size={12} />
+                    {myPoints}
+                  </span>
+                  <span className="player-console__stat">
+                    <span className="alibi-dot" aria-hidden="true" />
+                    {myAlibi}
+                  </span>
+                </span>
               </div>
               <div className="player-console__body">
                 <div className="player-console__loot" data-loot={myId}>
@@ -687,9 +725,9 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                       key={card.id}
                       card={card}
                       selected={card.id === selectedCardId}
-                      disabled={!myTurn}
+                      disabled={!myTurn || !connected}
                       onClick={
-                        myTurn
+                        myTurn && connected
                           ? () => {
                               sound.play("select");
                               setSelectedCardId(card.id);
@@ -697,7 +735,7 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                           : undefined
                       }
                       onDoubleClick={
-                        myTurn
+                        myTurn && connected
                           ? () => {
                               dismissHandGuide();
                               sound.play("click");
@@ -721,12 +759,21 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
             )}
 
             {chatOpen && (
-              <div className="quick-chat" role="menu" aria-label="快捷语">
+              <div
+                className="quick-chat"
+                id="quick-chat"
+                role="group"
+                aria-label="快捷语"
+                ref={quickChatRef}
+              >
                 <div className="quick-chat__head">
                   <span>快捷语</span>
                   <button
                     type="button"
-                    onClick={() => setChatOpen(false)}
+                    onClick={() => {
+                      setChatOpen(false);
+                      window.requestAnimationFrame(() => chatTriggerRef.current?.focus());
+                    }}
                     aria-label="关闭快捷语"
                   >
                     <CloseIcon size={16} />
@@ -736,12 +783,14 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                   <button
                     className="quick-chat__item"
                     type="button"
-                    role="menuitem"
                     key={phrase.id}
+                    disabled={!connected}
                     onClick={() => {
+                      if (!connected) return;
                       playChatAudio(phrase.audio);
                       api.sendChat(phrase.id);
                       setChatOpen(false);
+                      window.requestAnimationFrame(() => chatTriggerRef.current?.focus());
                     }}
                   >
                     {phrase.text}
@@ -750,7 +799,7 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
               </div>
             )}
 
-            {showHandGuide && myTurn && (
+            {showHandGuide && myTurn && connected && (
               <div
                 className="hand-guide"
                 role="status"
@@ -797,14 +846,30 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
         <GameOver
           view={view}
           myId={myId}
+          connected={connected}
           onRematch={api.rematch}
           onReady={api.ready}
           onLeave={api.leave}
         />
       )}
 
+      <ConfirmDialog
+        open={leaveOpen}
+        eyebrow="LEAVE TABLE"
+        title="离开牌桌？"
+        body="本局将由自动出牌接管，当前座位无法恢复。"
+        confirmLabel="离开牌桌"
+        cancelLabel="继续游戏"
+        onConfirm={() => {
+          setLeaveOpen(false);
+          api.leave();
+        }}
+        onCancel={() => setLeaveOpen(false)}
+      />
+
       <ActionLogModal
         open={logOpen}
+        roomCode={view.code}
         entries={log}
         onClose={() => setLogOpen(false)}
       />

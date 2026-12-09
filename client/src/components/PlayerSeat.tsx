@@ -90,7 +90,10 @@ export function PlayerSeat({
       {(currentBoss || hasDog) && (
         <div className="holder-seals">
           {currentBoss && (
-            <span className="holder-seal holder-seal--boss" title="持有老板">
+            <span
+              className="holder-seal holder-seal--boss"
+              title="持有老板：本轮结束需同时持有 4 或 5 才能留下"
+            >
               <BossIcon size={20} />
               <b>老板</b>
             </span>

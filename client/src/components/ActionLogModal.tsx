@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
 import { CloseIcon } from "./Icons";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 
 export interface LogEntry {
   key: number;
@@ -8,27 +8,16 @@ export interface LogEntry {
 
 interface ActionLogModalProps {
   open: boolean;
+  roomCode: string;
   entries: LogEntry[];
   onClose: () => void;
 }
 
-export function ActionLogModal({ open, entries, onClose }: ActionLogModalProps) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    closeRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
-    };
-  }, [open, onClose]);
+export function ActionLogModal({ open, roomCode, entries, onClose }: ActionLogModalProps) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(open, {
+    onClose,
+    initialFocus: "first"
+  });
 
   if (!open) return null;
 
@@ -39,10 +28,17 @@ export function ActionLogModal({ open, entries, onClose }: ActionLogModalProps) 
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="modal log-modal" role="dialog" aria-modal="true" aria-labelledby="log-title">
+      <div
+        className="modal log-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="log-title"
+        tabIndex={-1}
+        ref={dialogRef}
+      >
         <header className="modal__head">
           <div>
-            <p className="eyebrow">TABLE LOG</p>
+            <p className="eyebrow">TABLE LOG · ROOM {roomCode}</p>
             <h2 id="log-title">最近动作</h2>
           </div>
           <button
@@ -50,7 +46,6 @@ export function ActionLogModal({ open, entries, onClose }: ActionLogModalProps) 
             type="button"
             onClick={onClose}
             aria-label="关闭记录"
-            ref={closeRef}
           >
             <CloseIcon />
           </button>

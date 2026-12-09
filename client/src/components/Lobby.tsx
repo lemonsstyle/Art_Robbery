@@ -13,20 +13,23 @@ import {
   UsersIcon
 } from "./Icons";
 import { copyText } from "../lib/clipboard";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { sound } from "../lib/sound";
 
 interface LobbyProps {
   view: GameView;
   myId: string;
+  connected: boolean;
   onStart: () => void;
   onLeave: () => void;
   onRules: () => void;
 }
 
-export function Lobby({ view, myId, onStart, onLeave, onRules }: LobbyProps) {
+export function Lobby({ view, myId, connected, onStart, onLeave, onRules }: LobbyProps) {
   const [copied, setCopied] = useState<"link" | "code" | null>(null);
   const [copyHint, setCopyHint] = useState<string | null>(null);
   const [manualText, setManualText] = useState<string | null>(null);
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const [muted, setMuted] = useState(() => sound.isMuted());
   const manualRef = useRef<HTMLInputElement>(null);
   const isHost = view.hostId === myId;
@@ -84,7 +87,12 @@ export function Lobby({ view, myId, onStart, onLeave, onRules }: LobbyProps) {
           <button className="icon-button" type="button" onClick={onRules} aria-label="规则">
             <RulesIcon size={20} />
           </button>
-          <button className="icon-button" type="button" onClick={onLeave} aria-label="离开房间">
+          <button
+            className="icon-button"
+            type="button"
+            onClick={() => setLeaveOpen(true)}
+            aria-label="离开房间"
+          >
             <LeaveIcon size={20} />
           </button>
         </div>
@@ -211,9 +219,13 @@ export function Lobby({ view, myId, onStart, onLeave, onRules }: LobbyProps) {
                   className="btn btn--primary btn--wide"
                   type="button"
                   onClick={onStart}
-                  disabled={connectedCount < 2}
+                  disabled={connectedCount < 2 || !connected}
                 >
-                  {connectedCount < 2 ? "至少需要 2 人" : "开始分赃"}
+                  {!connected
+                    ? "正在重连…"
+                    : connectedCount < 2
+                      ? "至少需要 2 人"
+                      : "开始分赃"}
                 </button>
                 <p className="lobby__hint">房主开局 · 立即发牌</p>
               </>
@@ -229,6 +241,20 @@ export function Lobby({ view, myId, onStart, onLeave, onRules }: LobbyProps) {
           </div>
         </section>
       </main>
+
+      <ConfirmDialog
+        open={leaveOpen}
+        eyebrow="LEAVE ROOM"
+        title="离开房间？"
+        body={`房间码是 ${view.code}，回来后可凭房间码重新加入。`}
+        confirmLabel="离开房间"
+        cancelLabel="继续等待"
+        onConfirm={() => {
+          setLeaveOpen(false);
+          onLeave();
+        }}
+        onCancel={() => setLeaveOpen(false)}
+      />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { CardBack } from "./PlayingCard";
 import { ClockIcon, RulesIcon, UsersIcon } from "./Icons";
 import { savedName } from "../hooks/useSocket";
@@ -18,13 +18,25 @@ export function Landing({ connected, onCreate, onJoin, onRules }: LandingProps) 
   const [name, setName] = useState(savedName());
   const [code, setCode] = useState(initialCode);
   const [hint, setHint] = useState("");
+  const [hintField, setHintField] = useState<"name" | "code" | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+
+  const showHint = (text: string, field: "name" | "code") => {
+    setHint(text);
+    setHintField(field);
+    window.requestAnimationFrame(() => {
+      (field === "name" ? nameRef : codeRef).current?.focus();
+    });
+  };
 
   const requireName = (): boolean => {
     if (!name.trim()) {
-      setHint("先给自己起个名字。");
+      showHint("先给自己起个名字。", "name");
       return false;
     }
     setHint("");
+    setHintField(null);
     return true;
   };
 
@@ -100,12 +112,22 @@ export function Landing({ connected, onCreate, onJoin, onRules }: LandingProps) 
               <span className="field__label">你的名字</span>
               <input
                 className="input"
+                ref={nameRef}
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  if (hintField === "name") {
+                    setHint("");
+                    setHintField(null);
+                  }
+                }}
                 placeholder="例如：阿飞"
                 maxLength={16}
                 autoComplete="nickname"
                 autoFocus
+                aria-required="true"
+                aria-invalid={hintField === "name"}
+                aria-describedby={hintField === "name" ? "landing-hint" : undefined}
               />
             </label>
             <button className="btn btn--primary" type="submit" disabled={!connected}>
@@ -123,7 +145,7 @@ export function Landing({ connected, onCreate, onJoin, onRules }: LandingProps) 
               event.preventDefault();
               if (!requireName()) return;
               if (code.length !== 6) {
-                setHint("房间码是 6 个字母。");
+                showHint("房间码是 6 个字母。", "code");
                 return;
               }
               onJoin(code, name.trim());
@@ -133,15 +155,26 @@ export function Landing({ connected, onCreate, onJoin, onRules }: LandingProps) 
               <span className="field__label">房间码</span>
               <input
                 className="input input--code"
+                ref={codeRef}
                 value={code}
-                onChange={(event) =>
-                  setCode(event.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 6))
-                }
+                onChange={(event) => {
+                  setCode(event.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 6));
+                  if (hintField === "code") {
+                    setHint("");
+                    setHintField(null);
+                  }
+                }}
                 placeholder="ABCDEF"
                 maxLength={6}
                 inputMode="text"
                 autoComplete="off"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                enterKeyHint="go"
                 spellCheck={false}
+                aria-required="true"
+                aria-invalid={hintField === "code"}
+                aria-describedby={hintField === "code" ? "landing-hint" : undefined}
               />
             </label>
             <button className="btn btn--ghost" type="submit" disabled={!connected}>
@@ -149,7 +182,11 @@ export function Landing({ connected, onCreate, onJoin, onRules }: LandingProps) 
             </button>
           </form>
 
-          {hint && <p className="form__hint" role="status">{hint}</p>}
+          {hint && (
+            <p className="form__hint" id="landing-hint" role="status">
+              {hint}
+            </p>
+          )}
 
           <button className="text-link" type="button" onClick={onRules}>
             <RulesIcon size={18} />

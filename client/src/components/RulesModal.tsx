@@ -1,8 +1,8 @@
-import { useEffect, useRef } from "react";
 import type { Card, LootTile as LootTileType } from "@steal/shared";
 import { PlayingCard } from "./PlayingCard";
 import { LootTile } from "./LootTile";
 import { ArrowIcon, BossIcon, CardIcon, CloseIcon, RaidIcon } from "./Icons";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 
 interface RulesModalProps {
   open: boolean;
@@ -23,22 +23,10 @@ const sampleTiles: LootTileType[] = [
 ];
 
 export function RulesModal({ open, onClose }: RulesModalProps) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    closeRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
-    };
-  }, [open, onClose]);
+  const dialogRef = useDialogFocus<HTMLDivElement>(open, {
+    onClose,
+    initialFocus: "first"
+  });
 
   if (!open) return null;
 
@@ -49,7 +37,14 @@ export function RulesModal({ open, onClose }: RulesModalProps) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="modal rules-modal" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+      <div
+        className="modal rules-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rules-title"
+        tabIndex={-1}
+        ref={dialogRef}
+      >
         <header className="modal__head">
           <div>
             <p className="eyebrow">HOW TO PLAY</p>
@@ -60,7 +55,6 @@ export function RulesModal({ open, onClose }: RulesModalProps) {
             type="button"
             onClick={onClose}
             aria-label="关闭规则"
-            ref={closeRef}
           >
             <CloseIcon />
           </button>
@@ -70,6 +64,7 @@ export function RulesModal({ open, onClose }: RulesModalProps) {
           <section>
             <h3><span>01</span> 目标</h3>
             <p>四轮后总分最高者胜；白点最少者出局。</p>
+            <p className="rules-note">2 人局不淘汰，白点最少者改为扣 10 分（最低 0 分）。</p>
           </section>
 
           <section>
@@ -154,7 +149,7 @@ export function RulesModal({ open, onClose }: RulesModalProps) {
             <ul className="rules-chips">
               <li>
                 <span className="alibi-dot" />
-                白点最少 → 出局
+                白点最少 → 出局（2 人局 → 罚分）
               </li>
               <li>
                 <span className="rules-tile-dot" />

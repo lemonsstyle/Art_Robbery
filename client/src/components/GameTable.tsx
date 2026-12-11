@@ -85,6 +85,10 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
   const currentPlayer = view.players.find((player) => player.id === view.currentPlayerId);
   const pending = view.pending;
   const pendingMine = pending?.actorId === myId;
+  const stealPending = pending && pendingMine && pending.kind === "steal" ? pending : null;
+  const stealCounts = new Map<string, number>(
+    stealPending?.options.map((option) => [option.playerId, option.count]) ?? []
+  );
   const myTurn =
     view.phase === "PLAYING" && view.currentPlayerId === myId && pending === null;
   const raidInfo = RAID_INFO[view.raid];
@@ -362,6 +366,9 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
       hasDog={view.dogHolderId === player.id}
       chatText={bubbles[player.id]?.text}
       stealable={connected && stealTargets.has(player.id)}
+      stealMode={Boolean(stealPending)}
+      stealCount={stealCounts.get(player.id)}
+      stealValue={stealPending?.value}
       onSteal={() => onStealTarget(player.id)}
       className={extra}
     />
@@ -560,18 +567,27 @@ export function GameTable({ view, myId, connected, api, onRules }: GameTableProp
                   <span className="turn-pill__text">{turnShort}</span>
                   <i />
                 </span>
-                <PendingPanel
-                  view={view}
-                  myId={myId}
-                  now={now}
-                  connected={connected}
-                  onDogResponse={api.dogResponse}
-                />
+                {!stealPending && (
+                  <PendingPanel
+                    view={view}
+                    myId={myId}
+                    now={now}
+                    connected={connected}
+                    onDogResponse={api.dogResponse}
+                  />
+                )}
                 <EventTicker view={view} />
                 {view.notice && <span className="table__notice">{view.notice}</span>}
               </div>
             </div>
-  
+
+            {stealPending && (
+              <div className="steal-callout" role="status">
+                <span className="steal-callout__value">抢 {stealPending.value}</span>
+                <span>选一个亮起的玩家</span>
+              </div>
+            )}
+
             <div className="table__center" data-discard>
               <div className="table__middle" data-middle>
                 {middleSlots.map(({ slot, tile, key }) =>

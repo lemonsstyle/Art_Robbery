@@ -11,6 +11,9 @@ interface PlayerSeatProps {
   hasDog?: boolean;
   chatText?: string;
   stealable?: boolean;
+  stealMode?: boolean;
+  stealCount?: number;
+  stealValue?: number;
   onSteal?: () => void;
   className?: string;
 }
@@ -23,6 +26,9 @@ export function PlayerSeat({
   hasDog = false,
   chatText,
   stealable = false,
+  stealMode = false,
+  stealCount,
+  stealValue,
   onSteal,
   className = ""
 }: PlayerSeatProps) {
@@ -52,6 +58,7 @@ export function PlayerSeat({
         currentBoss ? "seat--boss-holder" : "",
         hasDog ? "seat--dog-holder" : "",
         stealable ? "is-stealable" : "",
+        stealMode && !stealable ? "is-steal-dimmed" : "",
         player.connected ? "" : "is-offline",
         className
       ]
@@ -114,7 +121,16 @@ export function PlayerSeat({
           </span>
         ) : (
           activeLoot.map((tile) => (
-            <LootTile key={tile.id} tile={tile} size="sm" />
+            <LootTile
+              key={tile.id}
+              tile={tile}
+              size="sm"
+              className={
+                stealable && tile.kind === "number" && tile.value === stealValue
+                  ? "tile--steal-match"
+                  : undefined
+              }
+            />
           ))
         )}
       </div>
@@ -138,7 +154,9 @@ export function PlayerSeat({
           type="button"
           className="seat__steal"
           onClick={onSteal}
-          aria-label={`抢 ${player.name} 的圆片`}
+          aria-label={`抢 ${player.name} 的圆片${
+            stealCount && stealCount > 1 ? `，共 ${stealCount} 张` : ""
+          }`}
         />
       )}
     </article>

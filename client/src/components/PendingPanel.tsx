@@ -140,15 +140,20 @@ export function PendingPanel({ view, myId, now, connected, onDogResponse }: Pend
 
   const message =
     pending.kind === "middle"
-      ? `中央有几枚数字 ${pending.value}，挑一枚。`
+      ? `中央有 ${pending.tileIds.length} 枚数字 ${pending.value}，挑一枚。`
       : pending.kind === "steal"
-        ? `中央没有数字 ${pending.value} 了，从亮起的人里挑一个。`
-        : "中央的圆片随你挑一枚。";
+        ? `抢数字 ${pending.value}：选一个亮起的玩家。`
+        : "从中央挑一枚圆片。";
   const isGreedy = pending.kind === "greedy";
   const isSteal = pending.kind === "steal";
 
   return (
-    <div className="pending-bar" role="status" aria-label={message} title={message}>
+    <div
+      className={`pending-bar ${isSteal ? "pending-bar--steal" : ""}`}
+      role="status"
+      aria-label={message}
+      title={message}
+    >
       <span className="pending-bar__label">
         <HandIcon size={14} />
       </span>
